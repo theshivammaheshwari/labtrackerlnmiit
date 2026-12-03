@@ -18,6 +18,7 @@ const FILTER_TABS = [
   { value: 'open', label: 'Open' },
   { value: 'progress', label: 'In Progress' },
   { value: 'resolved', label: 'Resolved' },
+  { value: 'reserved', label: 'Reserved' },
   { value: 'ok', label: 'Healthy' },
 ];
 

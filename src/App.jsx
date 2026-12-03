@@ -48,6 +48,7 @@ import {
   STATUS_STYLES,
   buildCsv,
   buildMaintenanceLogCsv,
+  buildReservedLogCsv,
   buildAssetTemplateCsv,
   buildAssetsExportCsv,
   parseAssetExcel,
@@ -201,6 +202,7 @@ export default function App() {
   const totalPcs = selectedLab?.totalPcs || DEFAULT_TOTAL_PCS;
   const canEdit = Boolean(user && selectedLab && user.uid === selectedLab.ownerUid);
   const historyMap = selectedLab?.history || {};
+  const reservedHistoryMap = selectedLab?.reservedHistory || {};
   const assetsMap = selectedLab?.assets || {};
   const inventoryList = selectedLab?.inventory || [];
   const inventoryLoans = selectedLab?.inventoryLoans || [];
@@ -270,7 +272,8 @@ export default function App() {
     nextRecords,
     nextLayout = layout,
     nextHistory = historyMap,
-    nextAssets = assetsMap
+    nextAssets = assetsMap,
+    nextReservedHistory = reservedHistoryMap
   ) => {
     if (!selectedLab || !canEdit) return;
     setCloudState({ status: 'saving', text: 'Saving to Firebase...' });
@@ -281,6 +284,7 @@ export default function App() {
         layout: nextLayout,
         history: nextHistory,
         assets: nextAssets,
+        reservedHistory: nextReservedHistory,
         updatedAt: new Date().toISOString(),
       });
       setCloudState({ status: 'synced', text: 'Cloud Synced · Live' });
@@ -371,7 +375,7 @@ export default function App() {
   }, [placedSet, totalPcs]);
 
   const counts = useMemo(() => {
-    const c = { ok: 0, open: 0, progress: 0, resolved: 0 };
+    const c = { ok: 0, open: 0, progress: 0, resolved: 0, reserved: 0 };
     for (let id = 1; id <= totalPcs; id++) {
       const st = records[id]?.status || 'ok';
       c[st] = (c[st] || 0) + 1;
@@ -389,6 +393,8 @@ export default function App() {
       String(id).includes(q) ||
       (entry?.issues || []).some((iss) => iss.toLowerCase().includes(q)) ||
       (entry?.notes || '').toLowerCase().includes(q) ||
+      (entry?.reservedFor || '').toLowerCase().includes(q) ||
+      (entry?.reservedPurpose || '').toLowerCase().includes(q) ||
       (asset?.ip || '').toLowerCase().includes(q) ||
       (asset?.os || '').toLowerCase().includes(q) ||
       (asset?.assetCode || '').toLowerCase().includes(q) ||
@@ -590,14 +596,28 @@ export default function App() {
     showToast('Default layout restored.');
   };
 
-  const handleSavePc = (pcId, { status, issues, notes, personName, department }) => {
+  const handleSavePc = (
+    pcId,
+    { status, issues, notes, personName, department, reservedFor, reservedPurpose, reservedTill }
+  ) => {
     if (!canEdit) return;
     const now = new Date().toISOString();
     const resolvedPerson = personName || selectedLab?.ownerName || user?.displayName || user?.email || 'Lab In-Charge';
     const resolvedDept = department || selectedLab?.department || '';
+    const wasReserved = records[pcId]?.status === 'reserved';
     const next = { ...records };
     if (status === 'ok') {
       delete next[pcId];
+    } else if (status === 'reserved') {
+      next[pcId] = {
+        status: 'reserved',
+        issues: [],
+        notes,
+        reservedFor: reservedFor || '',
+        reservedPurpose: reservedPurpose || 'Research',
+        reservedTill: reservedTill || '',
+        updated: now,
+      };
     } else {
       next[pcId] = {
         status,
@@ -606,23 +626,71 @@ export default function App() {
         updated: now,
       };
     }
-    const prevLogs = Array.isArray(historyMap[pcId]) ? historyMap[pcId] : [];
-    const newLog = {
-      status,
-      issues: status === 'ok' ? [] : issues,
-      notes,
-      timestamp: now,
-      personName: resolvedPerson,
-      department: resolvedDept,
-      by: resolvedDept ? `${resolvedPerson} (${resolvedDept})` : resolvedPerson,
-    };
-    const nextHistory = {
-      ...historyMap,
-      [pcId]: [newLog, ...prevLogs].slice(0, 50),
-    };
-    persistLabData(next, layout, nextHistory);
+
+    let nextHistory = historyMap;
+    let nextReservedHistory = reservedHistoryMap;
+
+    if (status === 'reserved') {
+      const prevRes = Array.isArray(reservedHistoryMap[pcId]) ? reservedHistoryMap[pcId] : [];
+      nextReservedHistory = {
+        ...reservedHistoryMap,
+        [pcId]: [
+          {
+            action: 'Reserved',
+            reservedFor: reservedFor || '',
+            reservedPurpose: reservedPurpose || 'Research',
+            reservedTill: reservedTill || '',
+            notes,
+            timestamp: now,
+            personName: resolvedPerson,
+            department: resolvedDept,
+            by: resolvedDept ? `${resolvedPerson} (${resolvedDept})` : resolvedPerson,
+          },
+          ...prevRes,
+        ].slice(0, 50),
+      };
+    } else {
+      if (wasReserved) {
+        const prevRes = Array.isArray(reservedHistoryMap[pcId]) ? reservedHistoryMap[pcId] : [];
+        nextReservedHistory = {
+          ...reservedHistoryMap,
+          [pcId]: [
+            {
+              action: 'Released',
+              reservedFor: records[pcId]?.reservedFor || '',
+              reservedPurpose: records[pcId]?.reservedPurpose || '',
+              reservedTill: records[pcId]?.reservedTill || '',
+              notes,
+              timestamp: now,
+              personName: resolvedPerson,
+              department: resolvedDept,
+              by: resolvedDept ? `${resolvedPerson} (${resolvedDept})` : resolvedPerson,
+            },
+            ...prevRes,
+          ].slice(0, 50),
+        };
+      }
+      if (!(wasReserved && status === 'ok')) {
+        const prevLogs = Array.isArray(historyMap[pcId]) ? historyMap[pcId] : [];
+        const newLog = {
+          status,
+          issues: status === 'ok' ? [] : issues,
+          notes,
+          timestamp: now,
+          personName: resolvedPerson,
+          department: resolvedDept,
+          by: resolvedDept ? `${resolvedPerson} (${resolvedDept})` : resolvedPerson,
+        };
+        nextHistory = {
+          ...historyMap,
+          [pcId]: [newLog, ...prevLogs].slice(0, 50),
+        };
+      }
+    }
+
+    persistLabData(next, layout, nextHistory, assetsMap, nextReservedHistory);
     setEditingPcId(null);
-    showToast(`${pcName(pcId)} updated.`);
+    showToast(`${stationName(pcId, labType)} updated.`);
   };
 
   const handleSaveAsset = (pcId, assetObj) => {
@@ -773,6 +841,27 @@ export default function App() {
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5" />
                       Log (Excel)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const csv = buildReservedLogCsv(reservedHistoryMap, totalPcs, labType);
+                        if (!csv) {
+                          showToast('No reserved log entries recorded yet.');
+                          return;
+                        }
+                        downloadFile(
+                          `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-reserved-log.csv`,
+                          'text/csv;charset=utf-8',
+                          csv
+                        );
+                        showToast('Reserved log downloaded for Excel.');
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-xs font-semibold text-violet-200 flex items-center gap-1.5 transition-colors"
+                      title="Download full Reserved Log in Excel CSV"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      Reserved (Excel)
                     </button>
                     <button
                       type="button"
@@ -1187,6 +1276,10 @@ export default function App() {
                     <span className="w-3.5 h-3.5 rounded border-2 border-sky-500 bg-sky-50 inline-block" />
                     Resolved
                   </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3.5 h-3.5 rounded border-2 border-violet-600 bg-violet-50 inline-block" />
+                    Reserved
+                  </span>
                 </div>
 
                 {!arranging && (
@@ -1522,6 +1615,7 @@ export default function App() {
         labType={labType}
         entry={editingPcId ? records[editingPcId] : null}
         history={editingPcId ? historyMap[editingPcId] || [] : []}
+        reservedHistory={editingPcId ? reservedHistoryMap[editingPcId] || [] : []}
         asset={editingPcId ? assetsMap[editingPcId] || null : null}
         defaultPersonName={selectedLab?.ownerName || user?.displayName || ''}
         defaultDepartment={selectedLab?.department || ''}

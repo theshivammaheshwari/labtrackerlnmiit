@@ -64,6 +64,7 @@ export const STATUS_LABELS = {
   open: 'Open',
   progress: 'In Progress',
   resolved: 'Resolved',
+  reserved: 'Reserved',
 };
 
 export const STATUS_STYLES = {
@@ -90,6 +91,12 @@ export const STATUS_STYLES = {
     badge: 'bg-sky-50 text-sky-700 border-sky-400',
     dot: 'bg-sky-500',
     glow: 'ring-1 ring-sky-400/25',
+  },
+  reserved: {
+    card: 'bg-violet-50 border-violet-600 text-violet-700 hover:bg-violet-600 hover:text-white shadow-sm',
+    badge: 'bg-violet-50 text-violet-700 border-violet-400',
+    dot: 'bg-violet-600',
+    glow: 'ring-1 ring-violet-400/30',
   },
 };
 
@@ -218,6 +225,42 @@ export function buildMaintenanceLogCsv(historyMap = {}, totalPcs = DEFAULT_TOTAL
       pcName(item.pcId),
       STATUS_LABELS[item.status] || item.status || '',
       Array.isArray(item.issues) ? item.issues.join(', ') : '',
+      item.notes || '',
+      item.personName || item.by || '',
+      item.department || '',
+    ]);
+  }
+  return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
+}
+
+export function buildReservedLogCsv(reservedHistoryMap = {}, totalPcs = DEFAULT_TOTAL_PCS, labType = 'computer') {
+  const csvCell = (value) => {
+    const text = String(value ?? '');
+    return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
+  };
+
+  const allEntries = [];
+  for (let id = 1; id <= totalPcs; id++) {
+    const logs = Array.isArray(reservedHistoryMap[id]) ? reservedHistoryMap[id] : [];
+    for (const log of logs) {
+      allEntries.push({ pcId: id, ...log });
+    }
+  }
+
+  allEntries.sort((a, b) => Date.parse(a.timestamp || 0) - Date.parse(b.timestamp || 0));
+  if (allEntries.length === 0) return null;
+
+  const lines = [
+    ['Date & Time', LAB_TYPES[labType]?.unitLabel || 'PC', 'Action', 'Reserved For', 'Purpose', 'Reserved Till', 'Notes', 'Person Name', 'Department'],
+  ];
+  for (const item of allEntries) {
+    lines.push([
+      item.timestamp ? new Date(item.timestamp).toLocaleString() : '',
+      stationName(item.pcId, labType),
+      item.action || 'Reserved',
+      item.reservedFor || '',
+      item.reservedPurpose || '',
+      item.reservedTill || '',
       item.notes || '',
       item.personName || item.by || '',
       item.department || '',

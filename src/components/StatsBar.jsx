@@ -1,5 +1,5 @@
 import React from 'react';
-import { Monitor, AlertTriangle, Clock, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Monitor, AlertTriangle, Clock, CheckCircle2, ShieldCheck, Lock } from 'lucide-react';
 import { DEFAULT_TOTAL_PCS } from '../utils/tracker';
 
 const CARDS = [
@@ -36,6 +36,14 @@ const CARDS = [
     ring: 'ring-sky-500',
   },
   {
+    key: 'reserved',
+    label: 'Reserved',
+    icon: Lock,
+    accent: 'text-violet-600',
+    border: 'border-violet-200 hover:border-violet-400',
+    ring: 'ring-violet-600',
+  },
+  {
     key: 'ok',
     label: 'Healthy PCs',
     icon: ShieldCheck,
@@ -54,8 +62,8 @@ export default function StatsBar({
 }) {
   const safeTotal = Math.max(1, totalPcs);
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-      {CARDS.map(({ key, label, icon: Icon, accent, border, ring }, idx) => {
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      {CARDS.map(({ key, label, icon: Icon, accent, border, ring }) => {
         const displayLabel =
           key === ''
             ? `Total Lab ${unitPlural}`
@@ -70,8 +78,6 @@ export default function StatsBar({
             type="button"
             onClick={() => onFilterChange(active && key !== '' ? '' : key)}
             className={`group text-left rounded-xl border bg-white ${border} p-3.5 sm:p-4 shadow-sm transition-all duration-150 ${
-              idx === 0 ? 'col-span-2 sm:col-span-1' : ''
-            } ${
               active ? `ring-2 ${ring}` : 'hover:-translate-y-0.5 hover:shadow-md'
             }`}
           >

@@ -6,14 +6,18 @@ const STATUS_OPTIONS = [
   { value: 'open', label: 'Open Issue', active: 'bg-[#FFF0F3] border-[#F84464] text-[#D91B42]' },
   { value: 'progress', label: 'In Progress', active: 'bg-amber-50 border-amber-500 text-amber-800' },
   { value: 'resolved', label: 'Resolved', active: 'bg-sky-50 border-sky-500 text-sky-800' },
+  { value: 'reserved', label: 'Reserved (Research/Server)', active: 'bg-violet-50 border-violet-600 text-violet-800' },
   { value: 'ok', label: 'Healthy (Clear)', active: 'bg-emerald-50 border-[#1EA83C] text-[#1EA83C]' },
 ];
+
+const RESERVED_PURPOSES = ['Research', 'Server / Hosting', 'Project / BTP', 'Exam Setup', 'Other'];
 
 export default function EditorModal({
   pcId,
   labType = 'computer',
   entry,
   history = [],
+  reservedHistory = [],
   asset = null,
   defaultPersonName = '',
   defaultDepartment = '',
@@ -32,6 +36,9 @@ export default function EditorModal({
   const [notes, setNotes] = useState('');
   const [personName, setPersonName] = useState('');
   const [department, setDepartment] = useState('');
+  const [reservedFor, setReservedFor] = useState('');
+  const [reservedPurpose, setReservedPurpose] = useState('Research');
+  const [reservedTill, setReservedTill] = useState('');
   const [ip, setIp] = useState('');
   const [os, setOs] = useState('');
   const [assetCode, setAssetCode] = useState('');
@@ -50,6 +57,9 @@ export default function EditorModal({
     setNotes(entry?.notes || '');
     setPersonName(defaultPersonName || '');
     setDepartment(defaultDepartment || '');
+    setReservedFor(entry?.reservedFor || '');
+    setReservedPurpose(entry?.reservedPurpose || 'Research');
+    setReservedTill(entry?.reservedTill || '');
     setIp(asset?.ip || '');
     setOs(asset?.os || '');
     setAssetCode(asset?.assetCode || '');
@@ -75,10 +85,13 @@ export default function EditorModal({
     if (readOnly) return;
     onSave(pcId, {
       status,
-      issues,
+      issues: status === 'reserved' ? [] : issues,
       notes: notes.trim(),
       personName: personName.trim() || defaultPersonName,
       department: department.trim() || defaultDepartment,
+      reservedFor: reservedFor.trim(),
+      reservedPurpose,
+      reservedTill,
     });
   };
 
@@ -160,6 +173,18 @@ export default function EditorModal({
           >
             <History className="w-3.5 h-3.5" />
             Maintenance Log ({history.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('reserved')}
+            className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              tab === 'reserved'
+                ? 'border-violet-600 text-violet-700 bg-white'
+                : 'border-transparent text-slate-500 hover:text-[#1F2533]'
+            }`}
+          >
+            <Lock className="w-3.5 h-3.5" />
+            Reserved Log ({reservedHistory.length})
           </button>
           <button
             type="button"
@@ -448,6 +473,77 @@ export default function EditorModal({
                 </button>
               </div>
             </div>
+          ) : tab === 'reserved' ? (
+            <div className="p-6 space-y-3">
+              {reservedHistory.length === 0 ? (
+                <div className="text-center py-8 text-sm text-slate-500">
+                  No reservation history recorded for {titleName} yet.
+                </div>
+              ) : (
+                <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-violet-200">
+                  {reservedHistory.map((log, idx) => (
+                    <div key={idx} className="relative rounded-xl border border-violet-200 bg-violet-50/40 p-3.5">
+                      <span
+                        className={`absolute -left-[18px] top-4 w-2.5 h-2.5 rounded-full ring-4 ring-white ${
+                          log.action === 'Released' ? 'bg-[#1EA83C]' : 'bg-violet-600'
+                        }`}
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                            log.action === 'Released'
+                              ? 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/40'
+                              : 'bg-violet-100 text-violet-800 border-violet-300'
+                          }`}
+                        >
+                          {log.action || 'Reserved'}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {log.timestamp ? new Date(log.timestamp).toLocaleString() : ''}
+                        </span>
+                      </div>
+                      {(log.reservedFor || log.reservedPurpose || log.reservedTill) && (
+                        <div className="mt-2 text-xs text-[#1F2533] space-y-0.5">
+                          {log.reservedFor && (
+                            <p>
+                              <strong>Reserved For:</strong> {log.reservedFor}
+                            </p>
+                          )}
+                          {log.reservedPurpose && (
+                            <p>
+                              <strong>Purpose:</strong> {log.reservedPurpose}
+                            </p>
+                          )}
+                          {log.reservedTill && (
+                            <p>
+                              <strong>Till Date:</strong> {log.reservedTill}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {log.notes && (
+                        <p className="mt-1.5 text-xs text-slate-600 whitespace-pre-wrap">{log.notes}</p>
+                      )}
+                      {(log.personName || log.by || log.department) && (
+                        <p className="mt-1.5 text-[10px] text-slate-500 font-medium">
+                          By {log.personName || log.by}
+                          {log.department ? ` · Dept: ${log.department}` : ''}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex justify-end pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-lg bg-[#333545] text-white text-sm font-semibold hover:bg-[#1F2533]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           ) : readOnly ? (
             <div className="p-6 space-y-4">
               <div className="flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600">
@@ -458,25 +554,49 @@ export default function EditorModal({
                 <span className="font-bold text-[#1F2533]">{STATUS_LABELS[currentStatus]}</span>
               </div>
 
-              <div>
-                <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                  Issue Tags
-                </span>
-                {entry?.issues?.length ? (
-                  <div className="flex flex-wrap gap-2">
-                    {entry.issues.map((cat) => (
-                      <span
-                        key={cat}
-                        className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF0F3] border border-[#F84464]/40 text-[#D91B42]"
-                      >
-                        {cat}
+              {currentStatus === 'reserved' ? (
+                <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-4 space-y-2 text-xs text-[#1F2533]">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-violet-800 uppercase tracking-wider text-[11px]">
+                      Reservation Details
+                    </span>
+                    {entry?.reservedTill && entry.reservedTill < todayStr && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#FFF0F3] text-[#D91B42] border border-[#F84464]/40 font-bold text-[10px]">
+                        Expired
                       </span>
-                    ))}
+                    )}
                   </div>
-                ) : (
-                  <p className="text-sm text-slate-500">No issues reported.</p>
-                )}
-              </div>
+                  <p>
+                    <strong>Reserved For:</strong> {entry?.reservedFor || '—'}
+                  </p>
+                  <p>
+                    <strong>Purpose:</strong> {entry?.reservedPurpose || '—'}
+                  </p>
+                  <p>
+                    <strong>Reserved Till:</strong> {entry?.reservedTill || 'Indefinite'}
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                    Issue Tags
+                  </span>
+                  {entry?.issues?.length ? (
+                    <div className="flex flex-wrap gap-2">
+                      {entry.issues.map((cat) => (
+                        <span
+                          key={cat}
+                          className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF0F3] border border-[#F84464]/40 text-[#D91B42]"
+                        >
+                          {cat}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-500">No issues reported.</p>
+                  )}
+                </div>
+              )}
 
               <div>
                 <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
@@ -522,30 +642,78 @@ export default function EditorModal({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                  Issue Tags
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {issueCategories.map((cat) => {
-                    const selected = issues.includes(cat);
-                    return (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => toggleIssue(cat)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                          selected
-                            ? 'bg-[#F84464] border-[#F84464] text-white shadow-sm'
-                            : 'bg-white border-slate-300 text-slate-600 hover:border-slate-400'
-                        }`}
+              {status === 'reserved' ? (
+                <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-4 space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-violet-800 mb-1">
+                      Reserved For (Person / Team / Faculty) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={reservedFor}
+                      onChange={(e) => setReservedFor(e.target.value)}
+                      placeholder="e.g. Dr. Sharma / PhD Scholar / Server"
+                      className="w-full rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-violet-500/40"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-violet-800 mb-1">
+                        Purpose
+                      </label>
+                      <select
+                        value={reservedPurpose}
+                        onChange={(e) => setReservedPurpose(e.target.value)}
+                        className="w-full rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm text-[#1F2533]"
                       >
-                        {cat}
-                      </button>
-                    );
-                  })}
+                        {RESERVED_PURPOSES.map((p) => (
+                          <option key={p} value={p}>
+                            {p}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-violet-800 mb-1">
+                        Reserved Till (Optional)
+                      </label>
+                      <input
+                        type="date"
+                        value={reservedTill}
+                        onChange={(e) => setReservedTill(e.target.value)}
+                        className="w-full rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm text-[#1F2533]"
+                      />
+                    </div>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                    Issue Tags
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {issueCategories.map((cat) => {
+                      const selected = issues.includes(cat);
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => toggleIssue(cat)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                            selected
+                              ? 'bg-[#F84464] border-[#F84464] text-white shadow-sm'
+                              : 'bg-white border-slate-300 text-slate-600 hover:border-slate-400'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
