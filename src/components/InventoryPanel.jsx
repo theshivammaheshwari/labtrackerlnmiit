@@ -19,6 +19,7 @@ import {
 import {
   INVENTORY_CATEGORIES,
   buildInventoryLoansCsv,
+  buildInventoryStockCsv,
   buildInventoryTemplateCsv,
   downloadFile,
   parseInventoryExcel,
@@ -38,6 +39,8 @@ export default function InventoryPanel({
   const [categoryFilter, setCategoryFilter] = useState('');
   const [itemModal, setItemModal] = useState({ open: false, item: null });
   const [issueModal, setIssueModal] = useState({ open: false, item: null });
+  const [editingLocId, setEditingLocId] = useState(null);
+  const [editingLocVal, setEditingLocVal] = useState('');
   const excelInputRef = useRef(null);
 
   // Item form state
@@ -175,6 +178,44 @@ export default function InventoryPanel({
     const nextInventory = inventory.filter((it) => it.id !== item.id);
     onSaveInventory(nextInventory, loans);
     onToast(`Removed "${item.name}".`);
+  };
+
+  const handleQuickAdjust = (item, field, delta) => {
+    if (!canEdit) return;
+    const currentTotal = Number(item.totalQty) || 0;
+    const currentDamaged = Number(item.damagedQty) || 0;
+    let nextTotal = currentTotal;
+    let nextDamaged = currentDamaged;
+
+    if (field === 'totalQty') {
+      nextTotal = Math.max(0, currentTotal + delta);
+      if (nextDamaged > nextTotal) nextDamaged = nextTotal;
+    } else if (field === 'damagedQty') {
+      nextDamaged = Math.min(currentTotal, Math.max(0, currentDamaged + delta));
+    }
+
+    if (nextTotal === currentTotal && nextDamaged === currentDamaged) return;
+    const now = new Date().toISOString();
+    const nextInventory = inventory.map((it) =>
+      it.id === item.id
+        ? { ...it, totalQty: nextTotal, damagedQty: nextDamaged, updatedAt: now }
+        : it
+    );
+    onSaveInventory(nextInventory, loans);
+  };
+
+  const handleQuickLocationSave = (item) => {
+    if (!canEdit) return;
+    const trimmed = editingLocVal.trim();
+    setEditingLocId(null);
+    if (trimmed === (item.location || '')) return;
+    const nextInventory = inventory.map((it) =>
+      it.id === item.id
+        ? { ...it, location: trimmed, updatedAt: new Date().toISOString() }
+        : it
+    );
+    onSaveInventory(nextInventory, loans);
+    onToast(`Location updated for ${item.name}.`);
   };
 
   const openIssueModal = (item) => {
@@ -359,6 +400,26 @@ export default function InventoryPanel({
                 <button
                   type="button"
                   onClick={() => {
+                    const csv = buildInventoryStockCsv(inventory, issuedMap);
+                    if (!csv) {
+                      onToast('No components in stock yet.');
+                      return;
+                    }
+                    downloadFile(
+                      `${(labName || 'lab').replace(/\s+/g, '-').toLowerCase()}-iot-stock.csv`,
+                      'text/csv;charset=utf-8',
+                      csv
+                    );
+                    onToast('Stock catalog downloaded for Excel.');
+                  }}
+                  className="px-2.5 py-2 rounded-lg bg-emerald-50 border border-[#1EA83C]/40 hover:bg-[#1EA83C] hover:text-white text-xs font-semibold text-[#1EA83C] flex items-center gap-1 transition-colors"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  Stock (Excel)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     const csv = buildInventoryLoansCsv(loans);
                     if (!csv) {
                       onToast('No issue/return records yet.');
@@ -491,10 +552,59 @@ export default function InventoryPanel({
                           </span>
                         </td>
                         <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
-                          {item.location || '—'}
+                          {canEdit && editingLocId === item.id ? (
+                            <input
+                              type="text"
+                              autoFocus
+                              value={editingLocVal}
+                              onChange={(e) => setEditingLocVal(e.target.value)}
+                              onBlur={() => handleQuickLocationSave(item)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleQuickLocationSave(item);
+                                if (e.key === 'Escape') setEditingLocId(null);
+                              }}
+                              className="w-full min-w-[110px] px-2 py-0.5 rounded border border-[#F84464] bg-white text-xs text-[#1F2533] focus:outline-none"
+                            />
+                          ) : canEdit ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingLocId(item.id);
+                                setEditingLocVal(item.location || '');
+                              }}
+                              className="text-left hover:text-[#F84464] hover:underline"
+                              title="Click to quick-edit location"
+                            >
+                              {item.location || '+ Add rack'}
+                            </button>
+                          ) : (
+                            item.location || '—'
+                          )}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-[#1F2533]">
-                          {total}
+                        <td className="py-2 px-3 border-r border-slate-200 text-right font-mono font-bold text-[#1F2533]">
+                          {canEdit ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleQuickAdjust(item, 'totalQty', -1)}
+                                className="w-5 h-5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 leading-none"
+                                title="Decrease Total Qty"
+                              >
+                                -
+                              </button>
+                              <span className="min-w-[22px] text-center">{total}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleQuickAdjust(item, 'totalQty', 1)}
+                                className="w-5 h-5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 leading-none"
+                                title="Increase Total Qty"
+                              >
+                                +
+                              </button>
+                            </div>
+                          ) : (
+                            total
+                          )}
                         </td>
                         <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold">
                           <span
@@ -510,8 +620,30 @@ export default function InventoryPanel({
                         <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-amber-600">
                           {issued}
                         </td>
-                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-[#D91B42]">
-                          {damaged}
+                        <td className="py-2 px-3 border-r border-slate-200 text-right font-mono font-bold text-[#D91B42]">
+                          {canEdit ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleQuickAdjust(item, 'damagedQty', -1)}
+                                className="w-5 h-5 rounded border border-rose-200 bg-white hover:bg-[#FFF0F3] text-[#D91B42] leading-none"
+                                title="Decrease Damaged Qty"
+                              >
+                                -
+                              </button>
+                              <span className="min-w-[22px] text-center">{damaged}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleQuickAdjust(item, 'damagedQty', 1)}
+                                className="w-5 h-5 rounded border border-rose-200 bg-white hover:bg-[#FFF0F3] text-[#D91B42] leading-none"
+                                title="Increase Damaged Qty"
+                              >
+                                +
+                              </button>
+                            </div>
+                          ) : (
+                            damaged
+                          )}
                         </td>
                         {canEdit && (
                           <td className="py-2 px-3">

@@ -316,6 +316,34 @@ export function parseInventoryExcel(arrayBuffer) {
   return items;
 }
 
+export function buildInventoryStockCsv(inventory = [], issuedMap = {}) {
+  if (!inventory.length) return null;
+  const csvCell = (value) => {
+    const text = String(value ?? '');
+    return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
+  };
+  const lines = [
+    ['Component Name', 'Category', 'Rack / Location', 'Total Qty', 'Available Qty', 'Issued Qty', 'Damaged Qty', 'Last Updated'],
+  ];
+  for (const item of inventory) {
+    const total = Number(item.totalQty) || 0;
+    const damaged = Number(item.damagedQty) || 0;
+    const issued = issuedMap[item.id] || 0;
+    const avail = Math.max(0, total - damaged - issued);
+    lines.push([
+      item.name || '',
+      item.category || '',
+      item.location || '',
+      total,
+      avail,
+      issued,
+      damaged,
+      item.updatedAt ? new Date(item.updatedAt).toLocaleString() : '',
+    ]);
+  }
+  return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
+}
+
 export function buildInventoryLoansCsv(loans = []) {
   if (!loans.length) return null;
   const csvCell = (value) => {
