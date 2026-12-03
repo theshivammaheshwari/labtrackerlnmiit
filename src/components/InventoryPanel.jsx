@@ -15,6 +15,8 @@ import {
   Save,
   MapPin,
   Clock,
+  ShoppingCart,
+  MessageCircle,
 } from 'lucide-react';
 import {
   INVENTORY_CATEGORIES,
@@ -39,6 +41,8 @@ export default function InventoryPanel({
   const [categoryFilter, setCategoryFilter] = useState('');
   const [itemModal, setItemModal] = useState({ open: false, item: null });
   const [issueModal, setIssueModal] = useState({ open: false, item: null });
+  const [kitCart, setKitCart] = useState([]);
+  const [kitModalOpen, setKitModalOpen] = useState(false);
   const [editingLocId, setEditingLocId] = useState(null);
   const [editingLocVal, setEditingLocVal] = useState('');
   const excelInputRef = useRef(null);
@@ -263,6 +267,76 @@ export default function InventoryPanel({
     onToast(`Issued ${qty} × ${item.name} to ${newLoan.borrowerName}.`);
   };
 
+  const toggleKitItem = (item, avail) => {
+    if (!canEdit) return;
+    setKitCart((prev) => {
+      const exists = prev.some((c) => c.itemId === item.id);
+      if (exists) return prev.filter((c) => c.itemId !== item.id);
+      if (avail <= 0) {
+        onToast('No available units left.');
+        return prev;
+      }
+      return [...prev, { itemId: item.id, itemName: item.name, qty: 1, maxAvail: avail }];
+    });
+  };
+
+  const updateKitQty = (itemId, nextQty) => {
+    setKitCart((prev) =>
+      prev.map((c) =>
+        c.itemId === itemId
+          ? { ...c, qty: Math.max(1, Math.min(c.maxAvail, Number(nextQty) || 1)) }
+          : c
+      )
+    );
+  };
+
+  const openKitCheckout = () => {
+    setBorrowerName('');
+    setRollNo('');
+    setPhone('');
+    setPurpose('');
+    setDueDate('');
+    setKitModalOpen(true);
+  };
+
+  const handleKitIssueSubmit = (e) => {
+    e.preventDefault();
+    if (!canEdit || kitCart.length === 0) return;
+    const now = new Date().toISOString();
+    const kitTag = purpose.trim() ? `[Kit] ${purpose.trim()}` : '[Project Kit]';
+    const newLoans = kitCart.map((c, idx) => ({
+      id: `loan_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+      itemId: c.itemId,
+      itemName: c.itemName,
+      qty: c.qty,
+      borrowerName: borrowerName.trim(),
+      rollNo: rollNo.trim().toUpperCase(),
+      phone: phone.trim(),
+      purpose: kitTag,
+      issuedAt: now,
+      dueDate: dueDate || '',
+      status: 'issued',
+      returnedAt: null,
+      issuedBy: ownerName || 'Lab In-Charge',
+    }));
+    onSaveInventory(inventory, [...newLoans, ...loans]);
+    setKitCart([]);
+    setKitModalOpen(false);
+    onToast(`Issued Project Kit (${newLoans.length} items) to ${borrowerName.trim()}!`);
+  };
+
+  const buildWhatsAppUrl = (loan) => {
+    const digits = String(loan.phone || '').replace(/\D/g, '');
+    if (digits.length < 10) return null;
+    const intl = digits.length === 10 ? `91${digits}` : digits;
+    const text = `Hi ${loan.borrowerName || 'Student'}, reminder from ${
+      labName || 'LNMIIT Lab'
+    }: Please return ${loan.qty} x ${loan.itemName}${
+      loan.dueDate ? ` (Due: ${loan.dueDate})` : ''
+    }. Thank you!`;
+    return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
+  };
+
   const handleReturnLoan = (loan, markDamaged = false) => {
     if (!canEdit) return;
     const now = new Date().toISOString();
@@ -374,6 +448,16 @@ export default function InventoryPanel({
                   <Plus className="w-4 h-4" />
                   Add Component
                 </button>
+                {kitCart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={openKitCheckout}
+                    className="px-3.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm ring-2 ring-[#F84464]/50"
+                  >
+                    <ShoppingCart className="w-3.5 h-3.5 text-[#F84464]" />
+                    Issue Kit ({kitCart.length})
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => excelInputRef.current?.click()}
@@ -650,6 +734,20 @@ export default function InventoryPanel({
                             <div className="flex items-center justify-center gap-1.5">
                               <button
                                 type="button"
+                                disabled={avail <= 0 && !kitCart.some((c) => c.itemId === item.id)}
+                                onClick={() => toggleKitItem(item, avail)}
+                                className={`px-2 py-1 rounded text-[11px] font-semibold border flex items-center gap-1 transition-colors ${
+                                  kitCart.some((c) => c.itemId === item.id)
+                                    ? 'bg-[#333545] text-white border-[#333545]'
+                                    : 'bg-white text-slate-700 border-slate-300 hover:border-[#333545] disabled:opacity-40'
+                                }`}
+                                title="Add/Remove from Project Kit Cart"
+                              >
+                                <ShoppingCart className="w-3 h-3" />
+                                {kitCart.some((c) => c.itemId === item.id) ? 'In Kit' : '+ Kit'}
+                              </button>
+                              <button
+                                type="button"
                                 disabled={avail <= 0}
                                 onClick={() => openIssueModal(item)}
                                 className="px-2.5 py-1 rounded bg-[#F84464] hover:bg-[#E03554] disabled:opacity-40 text-[11px] font-semibold text-white flex items-center gap-1"
@@ -768,6 +866,22 @@ export default function InventoryPanel({
                         <td className="py-2 px-3">
                           {loan.status === 'issued' ? (
                             <div className="flex items-center justify-center gap-1.5">
+                              {buildWhatsAppUrl(loan) && (
+                                <a
+                                  href={buildWhatsAppUrl(loan)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+                                    isOverdue
+                                      ? 'bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-sm'
+                                      : 'bg-emerald-50 border border-emerald-300 text-emerald-700 hover:bg-[#25D366] hover:text-white'
+                                  }`}
+                                  title="Send WhatsApp return reminder"
+                                >
+                                  <MessageCircle className="w-3 h-3" />
+                                  WhatsApp
+                                </a>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleReturnLoan(loan, false)}
@@ -1040,6 +1154,155 @@ export default function InventoryPanel({
                 >
                   <ArrowUpRight className="w-4 h-4" />
                   Confirm Issue
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Item Project Kit Checkout Modal */}
+      {kitModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F2533]/60 backdrop-blur-sm"
+          onClick={() => setKitModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 bg-[#333545] text-white shrink-0">
+              <div className="flex items-center gap-2.5">
+                <ShoppingCart className="w-5 h-5 text-[#F84464]" />
+                <div>
+                  <h3 className="text-base font-bold">Issue Project Kit</h3>
+                  <p className="text-xs text-slate-300">{kitCart.length} component(s) selected</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setKitModalOpen(false)}
+                className="p-1 rounded-lg text-slate-300 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleKitIssueSubmit} className="overflow-y-auto p-6 space-y-4">
+              <div className="rounded-xl border border-slate-200 bg-[#F5F5FA] p-3 space-y-2 max-h-44 overflow-y-auto">
+                {kitCart.map((c) => (
+                  <div
+                    key={c.itemId}
+                    className="flex items-center justify-between gap-2 bg-white rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                  >
+                    <span className="font-bold text-[#1F2533] truncate">{c.itemName}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] text-slate-400">Max {c.maxAvail}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={c.maxAvail}
+                        value={c.qty}
+                        onChange={(e) => updateKitQty(c.itemId, e.target.value)}
+                        className="w-14 px-2 py-1 rounded border border-slate-300 font-mono text-xs text-center"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setKitCart((prev) => prev.filter((x) => x.itemId !== c.itemId))
+                        }
+                        className="text-slate-400 hover:text-[#D91B42]"
+                        title="Remove from kit"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Student / Faculty Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={borrowerName}
+                  onChange={(e) => setBorrowerName(e.target.value)}
+                  placeholder="e.g. Aarav Sharma"
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Roll No / ID
+                  </label>
+                  <input
+                    type="text"
+                    value={rollNo}
+                    onChange={(e) => setRollNo(e.target.value)}
+                    placeholder="e.g. 22UCS001"
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Phone (for WhatsApp)
+                  </label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g. 9876543210"
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Return Due Date
+                  </label>
+                  <input
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Project / Purpose
+                  </label>
+                  <input
+                    type="text"
+                    value={purpose}
+                    onChange={(e) => setPurpose(e.target.value)}
+                    placeholder="e.g. Smart Lab IoT"
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setKitModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={kitCart.length === 0}
+                  className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] disabled:opacity-40 text-sm font-semibold text-white flex items-center gap-1.5"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                  Confirm Kit Issue
                 </button>
               </div>
             </form>
