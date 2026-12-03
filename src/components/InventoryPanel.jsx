@@ -449,92 +449,107 @@ export default function InventoryPanel({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filteredItems.map((item) => {
-              const issued = issuedMap[item.id] || 0;
-              const damaged = Number(item.damagedQty) || 0;
-              const total = Number(item.totalQty) || 0;
-              const avail = Math.max(0, total - damaged - issued);
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[#333545] text-white text-[11px] uppercase tracking-wider">
+                    <th className="py-2.5 px-3 border-r border-white/10 text-center w-10">#</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Component Name</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Category</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Rack / Location</th>
+                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Total</th>
+                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Available</th>
+                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Issued</th>
+                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Damaged</th>
+                    {canEdit && <th className="py-2.5 px-3 text-center">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {filteredItems.map((item, idx) => {
+                    const issued = issuedMap[item.id] || 0;
+                    const damaged = Number(item.damagedQty) || 0;
+                    const total = Number(item.totalQty) || 0;
+                    const avail = Math.max(0, total - damaged - issued);
 
-              return (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col justify-between gap-3 hover:border-slate-300 transition-all"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F5F5FA] text-slate-600 border border-slate-200 mb-1.5">
-                          {item.category}
-                        </span>
-                        <h3 className="text-sm font-bold text-[#1F2533]">{item.name}</h3>
-                      </div>
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold border ${
-                          avail > 0
-                            ? 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
-                            : 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/30'
-                        }`}
+                    return (
+                      <tr
+                        key={item.id}
+                        className={`${
+                          idx % 2 === 0 ? 'bg-white' : 'bg-[#F5F5FA]/70'
+                        } hover:bg-[#FFF0F3]/40 transition-colors`}
                       >
-                        {avail} Avail
-                      </span>
-                    </div>
-
-                    {item.location && (
-                      <p className="mt-1.5 text-xs text-slate-500 flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-[#F84464]" />
-                        {item.location}
-                      </p>
-                    )}
-
-                    <div className="mt-3 grid grid-cols-3 gap-2 text-center rounded-lg bg-[#F5F5FA] p-2 text-xs">
-                      <div>
-                        <span className="block text-[10px] text-slate-400 uppercase">Total</span>
-                        <span className="font-mono font-bold text-[#1F2533]">{total}</span>
-                      </div>
-                      <div>
-                        <span className="block text-[10px] text-slate-400 uppercase">Issued</span>
-                        <span className="font-mono font-bold text-amber-600">{issued}</span>
-                      </div>
-                      <div>
-                        <span className="block text-[10px] text-slate-400 uppercase">Damaged</span>
-                        <span className="font-mono font-bold text-[#D91B42]">{damaged}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {canEdit && (
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                      <button
-                        type="button"
-                        disabled={avail <= 0}
-                        onClick={() => openIssueModal(item)}
-                        className="flex-1 px-3 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] disabled:opacity-40 text-xs font-semibold text-white flex items-center justify-center gap-1"
-                      >
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                        Issue
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditItem(item)}
-                        className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
-                        title="Edit component"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteItem(item)}
-                        className="p-1.5 rounded-lg border border-rose-200 text-[#D91B42] hover:bg-[#FFF0F3]"
-                        title="Delete component"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                        <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-slate-400">
+                          {idx + 1}
+                        </td>
+                        <td className="py-2.5 px-3 border-r border-slate-200 font-bold text-[#1F2533]">
+                          {item.name}
+                        </td>
+                        <td className="py-2.5 px-3 border-r border-slate-200">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F5F5FA] text-slate-700 border border-slate-200 whitespace-nowrap">
+                            {item.category}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
+                          {item.location || '—'}
+                        </td>
+                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-[#1F2533]">
+                          {total}
+                        </td>
+                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold">
+                          <span
+                            className={`px-2 py-0.5 rounded border ${
+                              avail > 0
+                                ? 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
+                                : 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/30'
+                            }`}
+                          >
+                            {avail}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-amber-600">
+                          {issued}
+                        </td>
+                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-[#D91B42]">
+                          {damaged}
+                        </td>
+                        {canEdit && (
+                          <td className="py-2 px-3">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={avail <= 0}
+                                onClick={() => openIssueModal(item)}
+                                className="px-2.5 py-1 rounded bg-[#F84464] hover:bg-[#E03554] disabled:opacity-40 text-[11px] font-semibold text-white flex items-center gap-1"
+                              >
+                                <ArrowUpRight className="w-3 h-3" />
+                                Issue
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditItem(item)}
+                                className="p-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                                title="Edit component"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteItem(item)}
+                                className="p-1 rounded border border-rose-200 bg-white text-[#D91B42] hover:bg-[#FFF0F3]"
+                                title="Delete component"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         )
       ) : filteredLoans.length === 0 ? (
@@ -546,74 +561,113 @@ export default function InventoryPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {filteredLoans.map((loan) => {
-            const isOverdue =
-              loan.status === 'issued' && loan.dueDate && loan.dueDate < todayStr;
-            return (
-              <div
-                key={loan.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="space-y-1 min-w-[220px]">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-[#1F2533]">
-                      {loan.qty} × {loan.itemName}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                        loan.status === 'returned'
-                          ? 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
-                          : loan.status === 'damaged'
-                          ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/40'
-                          : isOverdue
-                          ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]'
-                          : 'bg-amber-50 text-amber-700 border-amber-400'
-                      }`}
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#333545] text-white text-[11px] uppercase tracking-wider">
+                  <th className="py-2.5 px-3 border-r border-white/10 text-center w-10">#</th>
+                  <th className="py-2.5 px-3 border-r border-white/10">Component</th>
+                  <th className="py-2.5 px-3 border-r border-white/10 text-right">Qty</th>
+                  <th className="py-2.5 px-3 border-r border-white/10">Borrower</th>
+                  <th className="py-2.5 px-3 border-r border-white/10">Roll No</th>
+                  <th className="py-2.5 px-3 border-r border-white/10">Phone</th>
+                  <th className="py-2.5 px-3 border-r border-white/10">Purpose</th>
+                  <th className="py-2.5 px-3 border-r border-white/10">Issued Date</th>
+                  <th className="py-2.5 px-3 border-r border-white/10">Due Date</th>
+                  <th className="py-2.5 px-3 border-r border-white/10">Status</th>
+                  {canEdit && <th className="py-2.5 px-3 text-center">Actions</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {filteredLoans.map((loan, idx) => {
+                  const isOverdue =
+                    loan.status === 'issued' && loan.dueDate && loan.dueDate < todayStr;
+                  return (
+                    <tr
+                      key={loan.id}
+                      className={`${
+                        idx % 2 === 0 ? 'bg-white' : 'bg-[#F5F5FA]/70'
+                      } hover:bg-[#FFF0F3]/40 transition-colors`}
                     >
-                      {isOverdue ? 'Overdue' : loan.status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600">
-                    <strong>{loan.borrowerName}</strong>
-                    {loan.rollNo ? ` (${loan.rollNo})` : ''}
-                    {loan.phone ? ` · ${loan.phone}` : ''}
-                  </p>
-                  {loan.purpose && (
-                    <p className="text-xs text-slate-500">Purpose: {loan.purpose}</p>
-                  )}
-                  <p className="text-[11px] text-slate-400">
-                    Issued: {loan.issuedAt ? new Date(loan.issuedAt).toLocaleString() : ''}
-                    {loan.dueDate ? ` · Due: ${loan.dueDate}` : ''}
-                    {loan.returnedAt
-                      ? ` · Returned: ${new Date(loan.returnedAt).toLocaleString()}`
-                      : ''}
-                  </p>
-                </div>
-
-                {canEdit && loan.status === 'issued' && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleReturnLoan(loan, false)}
-                      className="px-3 py-1.5 rounded-lg bg-[#1EA83C] hover:bg-emerald-700 text-xs font-semibold text-white flex items-center gap-1"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Return
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleReturnLoan(loan, true)}
-                      className="px-3 py-1.5 rounded-lg border border-rose-200 bg-[#FFF0F3] hover:bg-rose-100 text-xs font-semibold text-[#D91B42] flex items-center gap-1"
-                    >
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      Damaged
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-slate-400">
+                        {idx + 1}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-bold text-[#1F2533] whitespace-nowrap">
+                        {loan.itemName}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-[#1F2533]">
+                        {loan.qty}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-semibold text-[#1F2533] whitespace-nowrap">
+                        {loan.borrowerName}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-600">
+                        {loan.rollNo || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-600">
+                        {loan.phone || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600 max-w-[180px] truncate">
+                        {loan.purpose || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-slate-500 whitespace-nowrap">
+                        {loan.issuedAt ? new Date(loan.issuedAt).toLocaleDateString() : '—'}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-600 whitespace-nowrap">
+                        {loan.dueDate || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border whitespace-nowrap ${
+                            loan.status === 'returned'
+                              ? 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
+                              : loan.status === 'damaged'
+                              ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/40'
+                              : isOverdue
+                              ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]'
+                              : 'bg-amber-50 text-amber-700 border-amber-400'
+                          }`}
+                        >
+                          {isOverdue ? 'Overdue' : loan.status}
+                        </span>
+                      </td>
+                      {canEdit && (
+                        <td className="py-2 px-3">
+                          {loan.status === 'issued' ? (
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleReturnLoan(loan, false)}
+                                className="px-2.5 py-1 rounded bg-[#1EA83C] hover:bg-emerald-700 text-[11px] font-semibold text-white flex items-center gap-1"
+                              >
+                                <CheckCircle2 className="w-3 h-3" />
+                                Return
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReturnLoan(loan, true)}
+                                className="px-2 py-1 rounded border border-rose-200 bg-[#FFF0F3] hover:bg-rose-100 text-[11px] font-semibold text-[#D91B42] flex items-center gap-1"
+                              >
+                                <AlertTriangle className="w-3 h-3" />
+                                Damaged
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="block text-center text-[11px] text-slate-400">
+                              {loan.returnedAt
+                                ? new Date(loan.returnedAt).toLocaleDateString()
+                                : 'Closed'}
+                            </span>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
