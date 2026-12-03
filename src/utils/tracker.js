@@ -536,3 +536,195 @@ export function buildInventoryLoansCsv(loans = []) {
   }
   return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
 }
+
+export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAULT_TOTAL_PCS, labType = 'computer') {
+  const wb = XLSX.utils.book_new();
+  const unitLabel = LAB_TYPES[labType]?.unitLabel || 'PC';
+  const historyMap = lab?.history || {};
+  const reservedHistoryMap = lab?.reservedHistory || {};
+  const assetsMap = lab?.assets || {};
+  const inventory = Array.isArray(lab?.inventory) ? lab.inventory : [];
+  const loans = Array.isArray(lab?.inventoryLoans) ? lab.inventoryLoans : [];
+
+  // 1. Lab Summary Sheet
+  const counts = { ok: 0, open: 0, progress: 0, resolved: 0, reserved: 0 };
+  for (let id = 1; id <= totalPcs; id++) {
+    const st = records[id]?.status || 'ok';
+    counts[st] = (counts[st] || 0) + 1;
+  }
+  const summaryRows = [
+    ['LNMIIT LABS TRACKER - COMPLETE REPORT'],
+    ['Generated On', new Date().toLocaleString()],
+    ['Lab Name', lab?.name || ''],
+    ['Department', lab?.department || ''],
+    ['Lab Type', LAB_TYPES[labType]?.label || labType],
+    ['Location', lab?.location || ''],
+    ['In-Charge Name', lab?.ownerName || ''],
+    ['In-Charge Phone', lab?.ownerPhone || ''],
+    ['In-Charge Email', lab?.ownerEmail || ''],
+    [],
+    ['Metric', 'Count'],
+    [`Total ${LAB_TYPES[labType]?.pluralLabel || 'Units'}`, totalPcs],
+    ['Healthy', counts.ok],
+    ['Open Issues', counts.open],
+    ['In Progress', counts.progress],
+    ['Resolved', counts.resolved],
+    ['Reserved', counts.reserved],
+    ['IoT Component Types', inventory.length],
+    ['Active IoT Loans', loans.filter((l) => l.status === 'issued').length],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), 'Lab Summary');
+
+  // 2. Current Status Sheet
+  const statusRows = [
+    [unitLabel, 'Status', 'Issues', 'Notes', 'Reserved For', 'Reserved Purpose', 'Reserved Till', 'Last Updated'],
+  ];
+  for (let id = 1; id <= totalPcs; id++) {
+    const e = records[id];
+    statusRows.push([
+      stationName(id, labType),
+      STATUS_LABELS[e?.status || 'ok'],
+      Array.isArray(e?.issues) ? e.issues.join(', ') : '',
+      e?.notes || '',
+      e?.reservedFor || '',
+      e?.reservedPurpose || '',
+      e?.reservedTill || '',
+      e?.updated ? new Date(e.updated).toLocaleString() : '',
+    ]);
+  }
+  for (const fxId of FIXTURE_IDS) {
+    const e = records[fxId];
+    statusRows.push([
+      GRID_FIXTURES[fxId].label,
+      STATUS_LABELS[e?.status || 'ok'],
+      Array.isArray(e?.issues) ? e.issues.join(', ') : '',
+      e?.notes || '',
+      e?.reservedFor || '',
+      e?.reservedPurpose || '',
+      e?.reservedTill || '',
+      e?.updated ? new Date(e.updated).toLocaleString() : '',
+    ]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(statusRows), 'Current Status');
+
+  // 3. Maintenance Log Sheet
+  const maintEntries = [];
+  for (let id = 1; id <= totalPcs; id++) {
+    for (const log of Array.isArray(historyMap[id]) ? historyMap[id] : []) {
+      maintEntries.push({ pcId: id, ...log });
+    }
+  }
+  for (const fxId of FIXTURE_IDS) {
+    for (const log of Array.isArray(historyMap[fxId]) ? historyMap[fxId] : []) {
+      maintEntries.push({ pcId: fxId, ...log });
+    }
+  }
+  maintEntries.sort((a, b) => Date.parse(a.timestamp || 0) - Date.parse(b.timestamp || 0));
+  const maintRows = [['Date & Time', `${unitLabel} / Fixture`, 'Status', 'Issues', 'Notes', 'Person Name', 'Department']];
+  for (const item of maintEntries) {
+    maintRows.push([
+      item.timestamp ? new Date(item.timestamp).toLocaleString() : '',
+      stationName(item.pcId, labType),
+      STATUS_LABELS[item.status] || item.status || '',
+      Array.isArray(item.issues) ? item.issues.join(', ') : '',
+      item.notes || '',
+      item.personName || item.by || '',
+      item.department || '',
+    ]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(maintRows), 'Maintenance Log');
+
+  // 4. Reserved Log Sheet
+  const resEntries = [];
+  for (let id = 1; id <= totalPcs; id++) {
+    for (const log of Array.isArray(reservedHistoryMap[id]) ? reservedHistoryMap[id] : []) {
+      resEntries.push({ pcId: id, ...log });
+    }
+  }
+  resEntries.sort((a, b) => Date.parse(a.timestamp || 0) - Date.parse(b.timestamp || 0));
+  const resRows = [['Date & Time', unitLabel, 'Action', 'Reserved For', 'Purpose', 'Reserved Till', 'Notes', 'Person Name', 'Department']];
+  for (const item of resEntries) {
+    resRows.push([
+      item.timestamp ? new Date(item.timestamp).toLocaleString() : '',
+      stationName(item.pcId, labType),
+      item.action || 'Reserved',
+      item.reservedFor || '',
+      item.reservedPurpose || '',
+      item.reservedTill || '',
+      item.notes || '',
+      item.personName || item.by || '',
+      item.department || '',
+    ]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resRows), 'Reserved Log');
+
+  // 5. Configuration Sheet
+  const configRows = [
+    [unitLabel, 'IP_Address', 'OS', 'Asset_Code', 'CPU_Model', 'CPU_Serial_No', 'TFT_Model', 'TFT_Serial_No', 'Next_Calibration_Due', 'SOP_URL'],
+  ];
+  for (let id = 1; id <= totalPcs; id++) {
+    const a = assetsMap[id] || {};
+    configRows.push([
+      stationName(id, labType),
+      a.ip || '',
+      a.os || '',
+      a.assetCode || '',
+      a.cpuModel || '',
+      a.cpuSerialNo || a.serialNo || '',
+      a.tftModel || '',
+      a.tftSerialNo || '',
+      a.nextCalibrationDate || '',
+      a.sopUrl || '',
+    ]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(configRows), 'Configuration');
+
+  // 6. IoT Stock Sheet
+  const issuedMap = {};
+  for (const loan of loans) {
+    if (loan.status === 'issued') {
+      issuedMap[loan.itemId] = (issuedMap[loan.itemId] || 0) + (Number(loan.qty) || 1);
+    }
+  }
+  const stockRows = [['Component Name', 'Category', 'Rack / Location', 'Total Qty', 'Available Qty', 'Issued Qty', 'Damaged Qty', 'Last Updated']];
+  for (const item of inventory) {
+    const total = Number(item.totalQty) || 0;
+    const damaged = Number(item.damagedQty) || 0;
+    const issued = issuedMap[item.id] || 0;
+    const avail = Math.max(0, total - damaged - issued);
+    stockRows.push([
+      item.name || '',
+      item.category || '',
+      item.location || '',
+      total,
+      avail,
+      issued,
+      damaged,
+      item.updatedAt ? new Date(item.updatedAt).toLocaleString() : '',
+    ]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stockRows), 'IoT Stock');
+
+  // 7. IoT Issue Register Sheet
+  const loanRows = [['Component', 'Qty', 'Borrower Name', 'Roll No', 'Phone', 'Email', 'Purpose', 'Status', 'Issued At', 'Due Date', 'Returned At', 'Issued By']];
+  for (const loan of loans) {
+    loanRows.push([
+      loan.itemName || '',
+      loan.qty ?? 1,
+      loan.borrowerName || '',
+      loan.rollNo || '',
+      loan.phone || '',
+      loan.email || '',
+      loan.purpose || '',
+      loan.status || '',
+      loan.issuedAt ? new Date(loan.issuedAt).toLocaleString() : '',
+      loan.dueDate || '',
+      loan.returnedAt ? new Date(loan.returnedAt).toLocaleString() : '',
+      loan.issuedBy || '',
+    ]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(loanRows), 'IoT Register');
+
+  const safeName = (lab?.name || 'lab').replace(/\s+/g, '-').toLowerCase();
+  XLSX.writeFile(wb, `${safeName}-complete-report.xlsx`);
+}

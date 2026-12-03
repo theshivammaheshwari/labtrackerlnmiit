@@ -56,6 +56,7 @@ import {
   buildReservedLogCsv,
   buildAssetTemplateCsv,
   buildAssetsExportCsv,
+  downloadCompleteLabWorkbook,
   parseAssetExcel,
   decodeTrackerData,
   defaultLayout,
@@ -910,6 +911,18 @@ export default function App() {
                     >
                       <Lock className="w-3.5 h-3.5" />
                       Reserved (Excel)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        downloadCompleteLabWorkbook(selectedLab, records, totalPcs, labType);
+                        showToast('Complete multi-sheet Excel (.xlsx) downloaded!');
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition-colors"
+                      title="Download Complete Lab Report (Summary, Status, Maintenance Log, Reserved Log, Config, IoT Stock & Register) in .xlsx"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      All Data (.xlsx)
                     </button>
                     <button
                       type="button"
