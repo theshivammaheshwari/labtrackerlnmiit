@@ -22,6 +22,7 @@ import {
   Lock,
   LayoutGrid,
   List,
+  Package,
 } from 'lucide-react';
 import {
   auth,
@@ -59,6 +60,7 @@ import LayoutToolbar from './components/LayoutToolbar';
 import EditorModal from './components/EditorModal';
 import LabProfileModal from './components/LabProfileModal';
 import PrivateNotesModal from './components/PrivateNotesModal';
+import InventoryPanel from './components/InventoryPanel';
 
 const ALLOWED_DOMAIN = '@lnmiit.ac.in';
 const SELECTED_LAB_KEY = 'lab-tracker-selected-lab';
@@ -92,6 +94,7 @@ export default function App() {
   const [filter, setFilter] = useState('');
   const [search, setSearch] = useState('');
   const [arranging, setArranging] = useState(false);
+  const [activeSection, setActiveSection] = useState('pcs'); // 'pcs' | 'inventory'
   const [viewMode, setViewMode] = useState('map'); // 'map' | 'list'
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkSelected, setBulkSelected] = useState([]);
@@ -176,6 +179,8 @@ export default function App() {
   const canEdit = Boolean(user && selectedLab && user.uid === selectedLab.ownerUid);
   const historyMap = selectedLab?.history || {};
   const assetsMap = selectedLab?.assets || {};
+  const inventoryList = selectedLab?.inventory || [];
+  const inventoryLoans = selectedLab?.inventoryLoans || [];
 
   // Private In-Charge Notes (ONLY fetched when user is the lab owner)
   useEffect(() => {
@@ -979,6 +984,61 @@ export default function App() {
           </section>
         ) : (
           <>
+            {/* Section Switcher: PC Seat Map vs IoT & Lab Inventory */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveSection('pcs')}
+                className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 border transition-all ${
+                  activeSection === 'pcs'
+                    ? 'bg-[#333545] text-white border-[#333545] shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <Monitor className="w-4 h-4 text-[#F84464]" />
+                PC Seat Map ({totalPcs})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSection('inventory')}
+                className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 border transition-all ${
+                  activeSection === 'inventory'
+                    ? 'bg-[#333545] text-white border-[#333545] shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <Package className="w-4 h-4 text-[#F84464]" />
+                IoT &amp; Lab Inventory ({inventoryList.length})
+              </button>
+            </div>
+
+            {activeSection === 'inventory' ? (
+              <InventoryPanel
+                labName={selectedLab.name}
+                inventory={inventoryList}
+                loans={inventoryLoans}
+                canEdit={canEdit}
+                ownerName={selectedLab.ownerName || user?.displayName || ''}
+                onToast={showToast}
+                onSaveInventory={async (nextInventory, nextLoans) => {
+                  if (!selectedLab || !canEdit) return;
+                  setCloudState({ status: 'saving', text: 'Saving to Firebase...' });
+                  try {
+                    await updateDoc(doc(db, 'labs', selectedLab.id), {
+                      inventory: nextInventory,
+                      inventoryLoans: nextLoans,
+                      updatedAt: new Date().toISOString(),
+                    });
+                    setCloudState({ status: 'synced', text: 'Cloud Synced · Live' });
+                  } catch (err) {
+                    console.error('Save inventory error:', err);
+                    setCloudState({ status: 'error', text: 'Cloud save failed' });
+                    showToast('Could not save inventory to Firebase.');
+                  }
+                }}
+              />
+            ) : (
+              <>
             <StatsBar
               counts={counts}
               totalPcs={totalPcs}
@@ -1337,6 +1397,8 @@ export default function App() {
                   </div>
                 )}
               </section>
+            )}
+              </>
             )}
           </>
         )}

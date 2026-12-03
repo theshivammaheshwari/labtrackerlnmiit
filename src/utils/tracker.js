@@ -252,3 +252,93 @@ export function parseAssetExcel(arrayBuffer, totalPcs = DEFAULT_TOTAL_PCS) {
   }
   return { assets: nextAssets, count: matchedCount };
 }
+
+export const INVENTORY_CATEGORIES = [
+  'Microcontrollers',
+  'Sensors',
+  'Actuators',
+  'Networking',
+  'Cables & Tools',
+  'Other',
+];
+
+export function buildInventoryTemplateCsv() {
+  const lines = [
+    ['Name', 'Category', 'Total_Qty', 'Damaged_Qty', 'Location'],
+    ['ESP32 DevKit V1', 'Microcontrollers', '25', '1', 'Rack A · Box 1'],
+    ['Arduino Uno R3', 'Microcontrollers', '30', '0', 'Rack A · Box 2'],
+    ['HC-SR04 Ultrasonic Sensor', 'Sensors', '40', '2', 'Rack B · Box 4'],
+  ];
+  return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
+}
+
+export function parseInventoryExcel(arrayBuffer) {
+  const wb = XLSX.read(arrayBuffer, { type: 'array' });
+  const firstSheet = wb.Sheets[wb.SheetNames[0]];
+  if (!firstSheet) throw new Error('Empty workbook');
+  const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error('No rows found in Excel');
+  }
+
+  const normalizeKey = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const items = [];
+  const now = new Date().toISOString();
+
+  for (const row of rows) {
+    const mapped = {};
+    for (const [k, v] of Object.entries(row)) {
+      mapped[normalizeKey(k)] = String(v ?? '').trim();
+    }
+    const name = mapped.name || mapped.component || mapped.item || mapped.itemname || '';
+    if (!name) continue;
+    const rawCategory = mapped.category || 'Other';
+    const category =
+      INVENTORY_CATEGORIES.find((c) => c.toLowerCase() === rawCategory.toLowerCase()) || 'Other';
+    const totalQty = Math.max(0, parseInt(mapped.totalqty || mapped.qty || mapped.quantity || '0', 10) || 0);
+    const damagedQty = Math.max(0, parseInt(mapped.damagedqty || mapped.damaged || '0', 10) || 0);
+    const location = mapped.location || mapped.rack || mapped.box || '';
+
+    items.push({
+      id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      category,
+      totalQty,
+      damagedQty: Math.min(damagedQty, totalQty),
+      location,
+      updatedAt: now,
+    });
+  }
+
+  if (items.length === 0) {
+    throw new Error('No valid component rows found (need a Name column)');
+  }
+  return items;
+}
+
+export function buildInventoryLoansCsv(loans = []) {
+  if (!loans.length) return null;
+  const csvCell = (value) => {
+    const text = String(value ?? '');
+    return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
+  };
+  const lines = [
+    ['Component', 'Qty', 'Borrower Name', 'Roll No', 'Phone', 'Purpose', 'Status', 'Issued At', 'Due Date', 'Returned At', 'Issued By'],
+  ];
+  for (const loan of loans) {
+    lines.push([
+      loan.itemName || '',
+      loan.qty ?? 1,
+      loan.borrowerName || '',
+      loan.rollNo || '',
+      loan.phone || '',
+      loan.purpose || '',
+      loan.status || '',
+      loan.issuedAt ? new Date(loan.issuedAt).toLocaleString() : '',
+      loan.dueDate || '',
+      loan.returnedAt ? new Date(loan.returnedAt).toLocaleString() : '',
+      loan.issuedBy || '',
+    ]);
+  }
+  return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
+}

@@ -1,0 +1,865 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Package,
+  Plus,
+  Search,
+  Upload,
+  Download,
+  FileSpreadsheet,
+  Pencil,
+  Trash2,
+  ArrowUpRight,
+  CheckCircle2,
+  AlertTriangle,
+  X,
+  Save,
+  MapPin,
+  Clock,
+} from 'lucide-react';
+import {
+  INVENTORY_CATEGORIES,
+  buildInventoryLoansCsv,
+  buildInventoryTemplateCsv,
+  downloadFile,
+  parseInventoryExcel,
+} from '../utils/tracker';
+
+export default function InventoryPanel({
+  labName,
+  inventory = [],
+  loans = [],
+  canEdit,
+  ownerName,
+  onSaveInventory,
+  onToast,
+}) {
+  const [subTab, setSubTab] = useState('stock'); // 'stock' | 'loans'
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [itemModal, setItemModal] = useState({ open: false, item: null });
+  const [issueModal, setIssueModal] = useState({ open: false, item: null });
+  const excelInputRef = useRef(null);
+
+  // Item form state
+  const [formName, setFormName] = useState('');
+  const [formCat, setFormCat] = useState(INVENTORY_CATEGORIES[0]);
+  const [formTotal, setFormTotal] = useState(1);
+  const [formDamaged, setFormDamaged] = useState(0);
+  const [formLocation, setFormLocation] = useState('');
+
+  // Issue form state
+  const [borrowerName, setBorrowerName] = useState('');
+  const [rollNo, setRollNo] = useState('');
+  const [phone, setPhone] = useState('');
+  const [purpose, setPurpose] = useState('');
+  const [issueQty, setIssueQty] = useState(1);
+  const [dueDate, setDueDate] = useState('');
+
+  const issuedMap = useMemo(() => {
+    const map = {};
+    for (const loan of loans) {
+      if (loan.status === 'issued') {
+        map[loan.itemId] = (map[loan.itemId] || 0) + (Number(loan.qty) || 1);
+      }
+    }
+    return map;
+  }, [loans]);
+
+  const stats = useMemo(() => {
+    let totalUnits = 0;
+    let damagedUnits = 0;
+    let issuedUnits = 0;
+    for (const item of inventory) {
+      totalUnits += Number(item.totalQty) || 0;
+      damagedUnits += Number(item.damagedQty) || 0;
+      issuedUnits += issuedMap[item.id] || 0;
+    }
+    const availableUnits = Math.max(0, totalUnits - damagedUnits - issuedUnits);
+    return {
+      types: inventory.length,
+      totalUnits,
+      availableUnits,
+      issuedUnits,
+      damagedUnits,
+    };
+  }, [inventory, issuedMap]);
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return inventory.filter((item) => {
+      if (categoryFilter && item.category !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        (item.category || '').toLowerCase().includes(q) ||
+        (item.location || '').toLowerCase().includes(q)
+      );
+    });
+  }, [inventory, search, categoryFilter]);
+
+  const filteredLoans = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return loans.filter((loan) => {
+      if (!q) return true;
+      return (
+        (loan.itemName || '').toLowerCase().includes(q) ||
+        (loan.borrowerName || '').toLowerCase().includes(q) ||
+        (loan.rollNo || '').toLowerCase().includes(q) ||
+        (loan.purpose || '').toLowerCase().includes(q)
+      );
+    });
+  }, [loans, search]);
+
+  const openAddItem = () => {
+    setFormName('');
+    setFormCat(INVENTORY_CATEGORIES[0]);
+    setFormTotal(10);
+    setFormDamaged(0);
+    setFormLocation('');
+    setItemModal({ open: true, item: null });
+  };
+
+  const openEditItem = (item) => {
+    setFormName(item.name || '');
+    setFormCat(item.category || INVENTORY_CATEGORIES[0]);
+    setFormTotal(item.totalQty ?? 0);
+    setFormDamaged(item.damagedQty ?? 0);
+    setFormLocation(item.location || '');
+    setItemModal({ open: true, item });
+  };
+
+  const handleSaveItem = (e) => {
+    e.preventDefault();
+    if (!canEdit || !formName.trim()) return;
+    const total = Math.max(0, Number(formTotal) || 0);
+    const damaged = Math.min(total, Math.max(0, Number(formDamaged) || 0));
+    const now = new Date().toISOString();
+
+    let nextInventory;
+    if (itemModal.item) {
+      nextInventory = inventory.map((it) =>
+        it.id === itemModal.item.id
+          ? {
+              ...it,
+              name: formName.trim(),
+              category: formCat,
+              totalQty: total,
+              damagedQty: damaged,
+              location: formLocation.trim(),
+              updatedAt: now,
+            }
+          : it
+      );
+    } else {
+      nextInventory = [
+        {
+          id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: formName.trim(),
+          category: formCat,
+          totalQty: total,
+          damagedQty: damaged,
+          location: formLocation.trim(),
+          updatedAt: now,
+        },
+        ...inventory,
+      ];
+    }
+    onSaveInventory(nextInventory, loans);
+    setItemModal({ open: false, item: null });
+    onToast(itemModal.item ? 'Component updated.' : 'Component added to stock.');
+  };
+
+  const handleDeleteItem = (item) => {
+    if (!canEdit) return;
+    if (!window.confirm(`Delete "${item.name}" from inventory?`)) return;
+    const nextInventory = inventory.filter((it) => it.id !== item.id);
+    onSaveInventory(nextInventory, loans);
+    onToast(`Removed "${item.name}".`);
+  };
+
+  const openIssueModal = (item) => {
+    const issued = issuedMap[item.id] || 0;
+    const avail = Math.max(0, (item.totalQty || 0) - (item.damagedQty || 0) - issued);
+    if (avail <= 0) {
+      onToast('No available units left to issue.');
+      return;
+    }
+    setBorrowerName('');
+    setRollNo('');
+    setPhone('');
+    setPurpose('');
+    setIssueQty(1);
+    setDueDate('');
+    setIssueModal({ open: true, item });
+  };
+
+  const handleIssueSubmit = (e) => {
+    e.preventDefault();
+    if (!canEdit || !issueModal.item) return;
+    const item = issueModal.item;
+    const issued = issuedMap[item.id] || 0;
+    const avail = Math.max(0, (item.totalQty || 0) - (item.damagedQty || 0) - issued);
+    const qty = Math.max(1, Math.min(avail, Number(issueQty) || 1));
+
+    const newLoan = {
+      id: `loan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      itemId: item.id,
+      itemName: item.name,
+      qty,
+      borrowerName: borrowerName.trim(),
+      rollNo: rollNo.trim().toUpperCase(),
+      phone: phone.trim(),
+      purpose: purpose.trim(),
+      issuedAt: new Date().toISOString(),
+      dueDate: dueDate || '',
+      status: 'issued',
+      returnedAt: null,
+      issuedBy: ownerName || 'Lab In-Charge',
+    };
+
+    onSaveInventory(inventory, [newLoan, ...loans]);
+    setIssueModal({ open: false, item: null });
+    onToast(`Issued ${qty} × ${item.name} to ${newLoan.borrowerName}.`);
+  };
+
+  const handleReturnLoan = (loan, markDamaged = false) => {
+    if (!canEdit) return;
+    const now = new Date().toISOString();
+    const nextLoans = loans.map((l) =>
+      l.id === loan.id
+        ? { ...l, status: markDamaged ? 'damaged' : 'returned', returnedAt: now }
+        : l
+    );
+    let nextInventory = inventory;
+    if (markDamaged) {
+      nextInventory = inventory.map((it) =>
+        it.id === loan.itemId
+          ? {
+              ...it,
+              damagedQty: Math.min(it.totalQty || 0, (it.damagedQty || 0) + (loan.qty || 1)),
+              updatedAt: now,
+            }
+          : it
+      );
+    }
+    onSaveInventory(nextInventory, nextLoans);
+    onToast(
+      markDamaged
+        ? `Marked ${loan.itemName} (${loan.qty}) as damaged.`
+        : `Returned ${loan.qty} × ${loan.itemName}.`
+    );
+  };
+
+  const handleExcelUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !canEdit) return;
+    try {
+      const items = parseInventoryExcel(await file.arrayBuffer());
+      const nextInventory = [...items, ...inventory];
+      onSaveInventory(nextInventory, loans);
+      onToast(`Imported ${items.length} IoT/Lab component(s)!`);
+    } catch (err) {
+      console.error('Inventory Excel error:', err);
+      onToast(err?.message || 'Could not parse Excel file.');
+    }
+  };
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  return (
+    <div className="space-y-4">
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        {[
+          { label: 'Component Types', value: stats.types, color: 'text-[#333545]' },
+          { label: 'Total Units', value: stats.totalUnits, color: 'text-[#1F2533]' },
+          { label: 'Available Now', value: stats.availableUnits, color: 'text-[#1EA83C]' },
+          { label: 'Currently Issued', value: stats.issuedUnits, color: 'text-amber-600' },
+          { label: 'Damaged', value: stats.damagedUnits, color: 'text-[#F84464]' },
+        ].map((card, idx) => (
+          <div
+            key={card.label}
+            className={`rounded-xl border border-slate-200 bg-white p-4 shadow-sm ${
+              idx === 0 ? 'col-span-2 sm:col-span-1' : ''
+            }`}
+          >
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              {card.label}
+            </span>
+            <div className={`mt-1.5 text-2xl font-bold font-mono ${card.color}`}>
+              {card.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Controls Bar */}
+      <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-[#F5F5FA] border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setSubTab('stock')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  subTab === 'stock'
+                    ? 'bg-white text-[#F84464] shadow-sm'
+                    : 'text-slate-600 hover:text-[#1F2533]'
+                }`}
+              >
+                Stock Catalog ({inventory.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubTab('loans')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  subTab === 'loans'
+                    ? 'bg-white text-[#F84464] shadow-sm'
+                    : 'text-slate-600 hover:text-[#1F2533]'
+                }`}
+              >
+                Issue / Return ({loans.filter((l) => l.status === 'issued').length} active)
+              </button>
+            </div>
+
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  onClick={openAddItem}
+                  className="px-3.5 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Component
+                </button>
+                <button
+                  type="button"
+                  onClick={() => excelInputRef.current?.click()}
+                  className="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Upload Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadFile(
+                      'iot-inventory-template.csv',
+                      'text/csv;charset=utf-8',
+                      buildInventoryTemplateCsv()
+                    );
+                    onToast('IoT Inventory template downloaded.');
+                  }}
+                  className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-1"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Template
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const csv = buildInventoryLoansCsv(loans);
+                    if (!csv) {
+                      onToast('No issue/return records yet.');
+                      return;
+                    }
+                    downloadFile(
+                      `${(labName || 'lab').replace(/\s+/g, '-').toLowerCase()}-iot-register.csv`,
+                      'text/csv;charset=utf-8',
+                      csv
+                    );
+                    onToast('Issue/Return register downloaded for Excel.');
+                  }}
+                  className="px-2.5 py-2 rounded-lg bg-emerald-50 border border-[#1EA83C]/40 hover:bg-[#1EA83C] hover:text-white text-xs font-semibold text-[#1EA83C] flex items-center gap-1 transition-colors"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  Register (Excel)
+                </button>
+                <input
+                  ref={excelInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  className="hidden"
+                  onChange={handleExcelUpload}
+                />
+              </>
+            )}
+          </div>
+
+          <div className="relative flex-1 min-w-[210px] max-w-xs">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={
+                subTab === 'stock'
+                  ? 'Search ESP32, sensor, rack...'
+                  : 'Search student, roll no, item...'
+              }
+              className="w-full pl-10 pr-3 py-2 rounded-lg border border-slate-200 bg-[#F5F5FA] text-sm text-[#1F2533] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+            />
+          </div>
+        </div>
+
+        {subTab === 'stock' && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('')}
+              className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                categoryFilter === ''
+                  ? 'bg-[#333545] text-white border-[#333545]'
+                  : 'bg-[#F5F5FA] text-slate-600 border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              All Categories
+            </button>
+            {INVENTORY_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(categoryFilter === cat ? '' : cat)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                  categoryFilter === cat
+                    ? 'bg-[#F84464] text-white border-[#F84464]'
+                    : 'bg-[#F5F5FA] text-slate-600 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Content Area */}
+      {subTab === 'stock' ? (
+        filteredItems.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm space-y-2">
+            <Package className="w-10 h-10 text-slate-300 mx-auto" />
+            <p className="text-sm font-semibold text-[#1F2533]">
+              No IoT / Lab Components Found
+            </p>
+            <p className="text-xs text-slate-500">
+              {canEdit
+                ? 'Add components manually or upload an Excel sheet to track lab inventory.'
+                : 'Lab In-Charge has not added any IoT components yet.'}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filteredItems.map((item) => {
+              const issued = issuedMap[item.id] || 0;
+              const damaged = Number(item.damagedQty) || 0;
+              const total = Number(item.totalQty) || 0;
+              const avail = Math.max(0, total - damaged - issued);
+
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col justify-between gap-3 hover:border-slate-300 transition-all"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F5F5FA] text-slate-600 border border-slate-200 mb-1.5">
+                          {item.category}
+                        </span>
+                        <h3 className="text-sm font-bold text-[#1F2533]">{item.name}</h3>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold border ${
+                          avail > 0
+                            ? 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
+                            : 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/30'
+                        }`}
+                      >
+                        {avail} Avail
+                      </span>
+                    </div>
+
+                    {item.location && (
+                      <p className="mt-1.5 text-xs text-slate-500 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-[#F84464]" />
+                        {item.location}
+                      </p>
+                    )}
+
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-center rounded-lg bg-[#F5F5FA] p-2 text-xs">
+                      <div>
+                        <span className="block text-[10px] text-slate-400 uppercase">Total</span>
+                        <span className="font-mono font-bold text-[#1F2533]">{total}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] text-slate-400 uppercase">Issued</span>
+                        <span className="font-mono font-bold text-amber-600">{issued}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] text-slate-400 uppercase">Damaged</span>
+                        <span className="font-mono font-bold text-[#D91B42]">{damaged}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {canEdit && (
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        disabled={avail <= 0}
+                        onClick={() => openIssueModal(item)}
+                        className="flex-1 px-3 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] disabled:opacity-40 text-xs font-semibold text-white flex items-center justify-center gap-1"
+                      >
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                        Issue
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditItem(item)}
+                        className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                        title="Edit component"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteItem(item)}
+                        className="p-1.5 rounded-lg border border-rose-200 text-[#D91B42] hover:bg-[#FFF0F3]"
+                        title="Delete component"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : filteredLoans.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm space-y-2">
+          <Clock className="w-10 h-10 text-slate-300 mx-auto" />
+          <p className="text-sm font-semibold text-[#1F2533]">No Issue / Return Records</p>
+          <p className="text-xs text-slate-500">
+            Components issued to students or faculty will appear here.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {filteredLoans.map((loan) => {
+            const isOverdue =
+              loan.status === 'issued' && loan.dueDate && loan.dueDate < todayStr;
+            return (
+              <div
+                key={loan.id}
+                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-[220px]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-[#1F2533]">
+                      {loan.qty} × {loan.itemName}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                        loan.status === 'returned'
+                          ? 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
+                          : loan.status === 'damaged'
+                          ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/40'
+                          : isOverdue
+                          ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]'
+                          : 'bg-amber-50 text-amber-700 border-amber-400'
+                      }`}
+                    >
+                      {isOverdue ? 'Overdue' : loan.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    <strong>{loan.borrowerName}</strong>
+                    {loan.rollNo ? ` (${loan.rollNo})` : ''}
+                    {loan.phone ? ` · ${loan.phone}` : ''}
+                  </p>
+                  {loan.purpose && (
+                    <p className="text-xs text-slate-500">Purpose: {loan.purpose}</p>
+                  )}
+                  <p className="text-[11px] text-slate-400">
+                    Issued: {loan.issuedAt ? new Date(loan.issuedAt).toLocaleString() : ''}
+                    {loan.dueDate ? ` · Due: ${loan.dueDate}` : ''}
+                    {loan.returnedAt
+                      ? ` · Returned: ${new Date(loan.returnedAt).toLocaleString()}`
+                      : ''}
+                  </p>
+                </div>
+
+                {canEdit && loan.status === 'issued' && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleReturnLoan(loan, false)}
+                      className="px-3 py-1.5 rounded-lg bg-[#1EA83C] hover:bg-emerald-700 text-xs font-semibold text-white flex items-center gap-1"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Return
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReturnLoan(loan, true)}
+                      className="px-3 py-1.5 rounded-lg border border-rose-200 bg-[#FFF0F3] hover:bg-rose-100 text-xs font-semibold text-[#D91B42] flex items-center gap-1"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      Damaged
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add / Edit Component Modal */}
+      {itemModal.open && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F2533]/60 backdrop-blur-sm"
+          onClick={() => setItemModal({ open: false, item: null })}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 bg-[#333545] text-white">
+              <h3 className="text-base font-bold">
+                {itemModal.item ? 'Edit Component' : 'Add IoT / Lab Component'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setItemModal({ open: false, item: null })}
+                className="p-1 rounded-lg text-slate-300 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveItem} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Component Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="e.g. ESP32 DevKit V1 / HC-SR04"
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Category
+                </label>
+                <select
+                  value={formCat}
+                  onChange={(e) => setFormCat(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                >
+                  {INVENTORY_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Total Qty *
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    required
+                    value={formTotal}
+                    onChange={(e) => setFormTotal(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Damaged Qty
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formDamaged}
+                    onChange={(e) => setFormDamaged(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Rack / Box Location
+                </label>
+                <input
+                  type="text"
+                  value={formLocation}
+                  onChange={(e) => setFormLocation(e.target.value)}
+                  placeholder="e.g. Rack A · Box 2"
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setItemModal({ open: false, item: null })}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-sm font-semibold text-white flex items-center gap-1.5"
+                >
+                  <Save className="w-4 h-4" />
+                  Save
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Issue Component Modal */}
+      {issueModal.open && issueModal.item && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F2533]/60 backdrop-blur-sm"
+          onClick={() => setIssueModal({ open: false, item: null })}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 bg-[#333545] text-white">
+              <div>
+                <h3 className="text-base font-bold">Issue Component</h3>
+                <p className="text-xs text-slate-300">{issueModal.item.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIssueModal({ open: false, item: null })}
+                className="p-1 rounded-lg text-slate-300 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleIssueSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Student / Faculty Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={borrowerName}
+                  onChange={(e) => setBorrowerName(e.target.value)}
+                  placeholder="e.g. Aarav Sharma"
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Roll No / ID
+                  </label>
+                  <input
+                    type="text"
+                    value={rollNo}
+                    onChange={(e) => setRollNo(e.target.value)}
+                    placeholder="e.g. 22UCS001"
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Phone
+                  </label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g. 9876543210"
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Quantity *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={issueQty}
+                    onChange={(e) => setIssueQty(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Return Due Date
+                  </label>
+                  <input
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Project / Purpose
+                </label>
+                <input
+                  type="text"
+                  value={purpose}
+                  onChange={(e) => setPurpose(e.target.value)}
+                  placeholder="e.g. IoT Smart Parking Project"
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIssueModal({ open: false, item: null })}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-sm font-semibold text-white flex items-center gap-1.5"
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                  Confirm Issue
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
