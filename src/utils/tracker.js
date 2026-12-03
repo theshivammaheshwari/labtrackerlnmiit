@@ -54,25 +54,33 @@ export const LAB_TYPES = {
 
 export const CATEGORIES = LAB_TYPES.computer.categories;
 
+const buildFixtureGroup = (baseId, count, label, shortPrefix, type, categories) => {
+  const entries = {};
+  for (let i = 1; i <= count; i++) {
+    const id = i === 1 ? baseId : `${baseId}_${i}`;
+    entries[id] = {
+      id,
+      type,
+      label: `${label} ${i}`,
+      shortLabel: `${shortPrefix}${i}`,
+      categories,
+    };
+  }
+  return entries;
+};
+
+const PROJECTOR_CATS = ['Lamp / Dim', 'HDMI / VGA Cable', 'No Signal', 'Remote / Power', 'Focus / Alignment', 'Other'];
+const SCREEN_CATS = ['Motor / Pull-down Jam', 'Torn / Dirty', 'Mounting', 'Remote / Switch', 'Other'];
+const BOARD_CATS = ['Markers / Duster Missing', 'Surface Stain', 'Mounting', 'Other'];
+const ALMIRAH_CATS = ['Lock / Key', 'Door / Hinge', 'Shelf Damage', 'Cleaning / Organization', 'Other'];
+const GATE_CATS = ['Door / Lock', 'Biometric / Access', 'Blocked Path', 'Other'];
+
 export const GRID_FIXTURES = {
-  fx_projector: {
-    id: 'fx_projector',
-    label: 'Projector',
-    shortLabel: 'PROJ',
-    categories: ['Lamp / Dim', 'HDMI / VGA Cable', 'No Signal', 'Remote / Power', 'Focus / Alignment', 'Other'],
-  },
-  fx_screen: {
-    id: 'fx_screen',
-    label: 'Projector Screen',
-    shortLabel: 'SCRN',
-    categories: ['Motor / Pull-down Jam', 'Torn / Dirty', 'Mounting', 'Remote / Switch', 'Other'],
-  },
-  fx_whiteboard: {
-    id: 'fx_whiteboard',
-    label: 'Whiteboard',
-    shortLabel: 'WBRD',
-    categories: ['Markers / Duster Missing', 'Surface Stain', 'Mounting', 'Other'],
-  },
+  ...buildFixtureGroup('fx_projector', 4, 'Projector', 'PRJ', 'projector', PROJECTOR_CATS),
+  ...buildFixtureGroup('fx_screen', 4, 'Projector Screen', 'SCN', 'screen', SCREEN_CATS),
+  ...buildFixtureGroup('fx_whiteboard', 4, 'Whiteboard', 'BRD', 'whiteboard', BOARD_CATS),
+  ...buildFixtureGroup('fx_almirah', 6, 'Almirah', 'ALM', 'almirah', ALMIRAH_CATS),
+  ...buildFixtureGroup('fx_gate', 2, 'Entry Gate', 'GT', 'gate', GATE_CATS),
 };
 
 export const FIXTURE_IDS = Object.keys(GRID_FIXTURES);

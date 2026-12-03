@@ -81,7 +81,8 @@ function isAllowedEmail(email) {
 }
 
 function FixtureIcon({ id, className = 'w-4 h-4' }) {
-  if (id === 'fx_projector') {
+  const type = GRID_FIXTURES[id]?.type;
+  if (type === 'projector') {
     return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
         <rect x="2" y="8" width="14" height="9" rx="2" />
@@ -91,13 +92,33 @@ function FixtureIcon({ id, className = 'w-4 h-4' }) {
       </svg>
     );
   }
-  if (id === 'fx_screen') {
+  if (type === 'screen') {
     return (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
         <path d="M3 4h18" />
         <rect x="4" y="4" width="16" height="12" rx="1" />
         <path d="M12 16v4" />
         <circle cx="12" cy="21" r="1" />
+      </svg>
+    );
+  }
+  if (type === 'almirah') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        <rect x="4" y="3" width="16" height="18" rx="1.5" />
+        <path d="M12 3v18" />
+        <path d="M9.5 11v2" />
+        <path d="M14.5 11v2" />
+      </svg>
+    );
+  }
+  if (type === 'gate') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        <path d="M5 20V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v15" />
+        <path d="M3 20h18" />
+        <path d="M12 15V8" />
+        <path d="M9 11l3-3 3 3" />
       </svg>
     );
   }
@@ -1623,51 +1644,102 @@ export default function App() {
                     All {totalPcs} {unitPlural} and fixtures are placed on the lab map. Drag any item here to unplace it.
                   </p>
                 ) : (
-                  <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
-                    {(arranging ? unplacedIds : unplacedPcIds).map((id) => {
-                      const state = records[id]?.status || 'ok';
-                      const style = STATUS_STYLES[state];
-                      const isFx = isFixtureId(id);
-                      const isPicked = canEdit && arranging && !bulkMode && picked === id;
-                      const bulkOrder = canEdit && arranging && bulkMode ? bulkSelected.indexOf(id) : -1;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          draggable={canEdit && arranging && !bulkMode}
-                          onDragStart={(e) => {
-                            if (!canEdit || bulkMode) return;
-                            setDraggedId(id);
-                            e.dataTransfer.setData('text/plain', stationName(id, labType));
-                            e.dataTransfer.effectAllowed = 'move';
-                          }}
-                          onDragEnd={() => setDraggedId(null)}
-                          onClick={() => {
-                            if (canEdit && arranging) {
-                              if (bulkMode) toggleBulkPc(id);
-                              else setPicked((prev) => (prev === id ? null : id));
-                            } else {
-                              setEditingPcId(id);
-                            }
-                          }}
-                          className={`relative px-3 py-2 rounded-lg border-2 text-xs font-mono font-bold flex items-center gap-1.5 transition-all ${
-                            isFx ? 'border-dashed' : ''
-                          } ${style.card} ${isPicked || bulkOrder >= 0 ? 'ring-2 ring-[#F84464]' : ''}`}
-                        >
-                          {isFx ? (
-                            <FixtureIcon id={id} className="w-3.5 h-3.5" />
-                          ) : (
-                            <Monitor className="w-3.5 h-3.5" />
-                          )}
-                          {stationName(id, labType)}
-                          {bulkOrder >= 0 && (
-                            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] leading-none">
-                              {bulkOrder + 1}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                  <div className="space-y-3">
+                    {arranging && FIXTURE_IDS.some((fxId) => !placedSet.has(fxId)) && (
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                          Lab Fixtures (Projectors ×4 · Screens ×4 · Boards ×4 · Almirahs ×6 · Entry Gates ×2)
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {FIXTURE_IDS.filter((fxId) => !placedSet.has(fxId)).map((id) => {
+                            const state = records[id]?.status || 'ok';
+                            const style = STATUS_STYLES[state];
+                            const isPicked = canEdit && arranging && !bulkMode && picked === id;
+                            const bulkOrder = canEdit && arranging && bulkMode ? bulkSelected.indexOf(id) : -1;
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                draggable={canEdit && arranging && !bulkMode}
+                                onDragStart={(e) => {
+                                  if (!canEdit || bulkMode) return;
+                                  setDraggedId(id);
+                                  e.dataTransfer.setData('text/plain', stationName(id, labType));
+                                  e.dataTransfer.effectAllowed = 'move';
+                                }}
+                                onDragEnd={() => setDraggedId(null)}
+                                onClick={() => {
+                                  if (bulkMode) toggleBulkPc(id);
+                                  else setPicked((prev) => (prev === id ? null : id));
+                                }}
+                                className={`relative px-2.5 py-1.5 rounded-lg border-2 border-dashed text-xs font-mono font-bold flex items-center gap-1.5 transition-all ${
+                                  style.card
+                                } ${isPicked || bulkOrder >= 0 ? 'ring-2 ring-[#F84464]' : ''}`}
+                              >
+                                <FixtureIcon id={id} className="w-3.5 h-3.5" />
+                                {GRID_FIXTURES[id].shortLabel}
+                                {bulkOrder >= 0 && (
+                                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] leading-none">
+                                    {bulkOrder + 1}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {unplacedPcIds.length > 0 && (
+                      <div>
+                        {arranging && (
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                            Unplaced {unitPlural} ({unplacedPcIds.length})
+                          </p>
+                        )}
+                        <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
+                          {unplacedPcIds.map((id) => {
+                            const state = records[id]?.status || 'ok';
+                            const style = STATUS_STYLES[state];
+                            const isPicked = canEdit && arranging && !bulkMode && picked === id;
+                            const bulkOrder = canEdit && arranging && bulkMode ? bulkSelected.indexOf(id) : -1;
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                draggable={canEdit && arranging && !bulkMode}
+                                onDragStart={(e) => {
+                                  if (!canEdit || bulkMode) return;
+                                  setDraggedId(id);
+                                  e.dataTransfer.setData('text/plain', stationName(id, labType));
+                                  e.dataTransfer.effectAllowed = 'move';
+                                }}
+                                onDragEnd={() => setDraggedId(null)}
+                                onClick={() => {
+                                  if (canEdit && arranging) {
+                                    if (bulkMode) toggleBulkPc(id);
+                                    else setPicked((prev) => (prev === id ? null : id));
+                                  } else {
+                                    setEditingPcId(id);
+                                  }
+                                }}
+                                className={`relative px-3 py-2 rounded-lg border-2 text-xs font-mono font-bold flex items-center gap-1.5 transition-all ${
+                                  style.card
+                                } ${isPicked || bulkOrder >= 0 ? 'ring-2 ring-[#F84464]' : ''}`}
+                              >
+                                <Monitor className="w-3.5 h-3.5" />
+                                {stationName(id, labType)}
+                                {bulkOrder >= 0 && (
+                                  <span className="ml-1 px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] leading-none">
+                                    {bulkOrder + 1}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </section>
