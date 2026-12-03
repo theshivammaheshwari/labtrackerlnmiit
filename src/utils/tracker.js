@@ -235,6 +235,43 @@ export function buildAssetTemplateCsv(totalPcs = DEFAULT_TOTAL_PCS) {
   return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
 }
 
+export function buildAssetsExportCsv(assetsMap = {}, totalPcs = DEFAULT_TOTAL_PCS, labType = 'computer') {
+  const csvCell = (value) => {
+    const text = String(value ?? '');
+    return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
+  };
+  const lines = [
+    [
+      LAB_TYPES[labType]?.unitLabel || 'PC',
+      'IP_Address',
+      'OS',
+      'Asset_Code',
+      'CPU_Model',
+      'CPU_Serial_No',
+      'TFT_Model',
+      'TFT_Serial_No',
+      'Next_Calibration_Due',
+      'SOP_URL',
+    ],
+  ];
+  for (let id = 1; id <= totalPcs; id++) {
+    const a = assetsMap[id] || {};
+    lines.push([
+      stationName(id, labType),
+      a.ip || '',
+      a.os || '',
+      a.assetCode || '',
+      a.cpuModel || '',
+      a.cpuSerialNo || a.serialNo || '',
+      a.tftModel || '',
+      a.tftSerialNo || '',
+      a.nextCalibrationDate || '',
+      a.sopUrl || '',
+    ]);
+  }
+  return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
+}
+
 export function parseAssetExcel(arrayBuffer, totalPcs = DEFAULT_TOTAL_PCS) {
   const wb = XLSX.read(arrayBuffer, { type: 'array' });
   const firstSheet = wb.Sheets[wb.SheetNames[0]];

@@ -49,6 +49,7 @@ import {
   buildCsv,
   buildMaintenanceLogCsv,
   buildAssetTemplateCsv,
+  buildAssetsExportCsv,
   parseAssetExcel,
   decodeTrackerData,
   defaultLayout,
@@ -689,7 +690,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-base sm:text-lg font-bold tracking-tight text-white">
-                Lab PC Tracker
+                LNMIIT LABS TRACKER
               </h1>
               <p className="text-[11px] text-slate-300">
                 Public Lab Status · @lnmiit.ac.in Staff Management
@@ -955,38 +956,6 @@ export default function App() {
               <>
                 <button
                   type="button"
-                  onClick={() => assetInputRef.current?.click()}
-                  className="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
-                  title="Upload Excel (.xlsx/.xls/.csv) with PC, IP Address, OS, Asset Code, Serial No"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  Upload Assets (Excel)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    downloadFile(
-                      'pc-assets-template.csv',
-                      'text/csv;charset=utf-8',
-                      buildAssetTemplateCsv(totalPcs)
-                    );
-                    showToast('Sample Asset Excel/CSV template downloaded.');
-                  }}
-                  className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-1"
-                  title="Download sample Excel/CSV template"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Template
-                </button>
-                <input
-                  ref={assetInputRef}
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  className="hidden"
-                  onChange={handleAssetExcelUpload}
-                />
-                <button
-                  type="button"
                   onClick={() => setNotesModalOpen(true)}
                   className="px-3 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
                   title="Private In-Charge Notes (Only visible to you)"
@@ -1044,32 +1013,91 @@ export default function App() {
           </section>
         ) : (
           <>
-            {/* Section Switcher: PC Seat Map vs IoT & Lab Inventory */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveSection('pcs')}
-                className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 border transition-all ${
-                  activeSection === 'pcs'
-                    ? 'bg-[#333545] text-white border-[#333545] shadow-sm'
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <Monitor className="w-4 h-4 text-[#F84464]" />
-                {unitLabel} Floor Map ({totalPcs})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveSection('inventory')}
-                className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 border transition-all ${
-                  activeSection === 'inventory'
-                    ? 'bg-[#333545] text-white border-[#333545] shadow-sm'
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <Package className="w-4 h-4 text-[#F84464]" />
-                IoT &amp; Lab Inventory ({inventoryList.length})
-              </button>
+            {/* Section Switcher: Floor Map vs IoT & Lab Inventory + Asset Excel Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('pcs')}
+                  className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 border transition-all ${
+                    activeSection === 'pcs'
+                      ? 'bg-[#333545] text-white border-[#333545] shadow-sm'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <Monitor className="w-4 h-4 text-[#F84464]" />
+                  {unitLabel} Floor Map ({totalPcs})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('inventory')}
+                  className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 border transition-all ${
+                    activeSection === 'inventory'
+                      ? 'bg-[#333545] text-white border-[#333545] shadow-sm'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <Package className="w-4 h-4 text-[#F84464]" />
+                  IoT &amp; Lab Inventory ({inventoryList.length})
+                </button>
+              </div>
+
+              {activeSection === 'pcs' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadFile(
+                        `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-configuration.csv`,
+                        'text/csv;charset=utf-8',
+                        buildAssetsExportCsv(assetsMap, totalPcs, labType)
+                      );
+                      showToast('Floor Map configuration downloaded for Excel.');
+                    }}
+                    className="px-3 py-2 rounded-lg bg-emerald-50 border border-[#1EA83C]/40 hover:bg-[#1EA83C] hover:text-white text-xs font-semibold text-[#1EA83C] flex items-center gap-1.5 transition-colors"
+                    title="Download all PC/Equipment configurations in Excel format"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    Config (Excel)
+                  </button>
+                  {canEdit && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => assetInputRef.current?.click()}
+                        className="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
+                        title="Upload Excel (.xlsx/.xls/.csv) with PC, IP_Address, OS, Asset_Code, CPU & TFT details"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        Upload Assets (Excel)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadFile(
+                            'pc-assets-template.csv',
+                            'text/csv;charset=utf-8',
+                            buildAssetTemplateCsv(totalPcs)
+                          );
+                          showToast('Sample Asset Excel/CSV template downloaded.');
+                        }}
+                        className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-1"
+                        title="Download sample Excel/CSV template"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Template
+                      </button>
+                      <input
+                        ref={assetInputRef}
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        className="hidden"
+                        onChange={handleAssetExcelUpload}
+                      />
+                    </>
+                  )}
+                </div>
+              )}
             </div>
 
             {activeSection === 'inventory' ? (
