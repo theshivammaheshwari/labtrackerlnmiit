@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Monitor, Save, Check, Lock, History, FileText, Cpu, AlertTriangle, ExternalLink } from 'lucide-react';
-import { LAB_TYPES, STATUS_LABELS, STATUS_STYLES, stationName } from '../utils/tracker';
+import { GRID_FIXTURES, LAB_TYPES, STATUS_LABELS, STATUS_STYLES, isFixtureId, stationName } from '../utils/tracker';
 
 const STATUS_OPTIONS = [
   { value: 'open', label: 'Open Issue', active: 'bg-[#FFF0F3] border-[#F84464] text-[#D91B42]' },
@@ -26,8 +26,13 @@ export default function EditorModal({
   onSave,
   onSaveAsset,
 }) {
-  const unitLabel = LAB_TYPES[labType]?.unitLabel || 'PC';
-  const issueCategories = LAB_TYPES[labType]?.categories || LAB_TYPES.computer.categories;
+  const isFixture = isFixtureId(pcId);
+  const unitLabel = isFixture
+    ? GRID_FIXTURES[pcId].label
+    : LAB_TYPES[labType]?.unitLabel || 'PC';
+  const issueCategories = isFixture
+    ? GRID_FIXTURES[pcId].categories
+    : LAB_TYPES[labType]?.categories || LAB_TYPES.computer.categories;
   const titleName = pcId ? stationName(pcId, labType) : '';
 
   const [tab, setTab] = useState('details');
@@ -196,7 +201,7 @@ export default function EditorModal({
             }`}
           >
             <Cpu className="w-3.5 h-3.5" />
-            {labType === 'computer' ? 'PC Configuration' : 'Equipment & Calibration'}
+            {labType === 'computer' && !isFixture ? 'PC Configuration' : 'Equipment & Calibration'}
           </button>
         </div>
 
@@ -211,7 +216,7 @@ export default function EditorModal({
                   </div>
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {(labType === 'computer'
+                  {(labType === 'computer' && !isFixture
                     ? [
                         { label: 'IP Address', value: asset?.ip, mono: true },
                         { label: 'Operating System (OS)', value: asset?.os },
@@ -269,7 +274,7 @@ export default function EditorModal({
             ) : (
               <form onSubmit={handleAssetSubmit} className="p-6 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {labType === 'computer' && (
+                  {labType === 'computer' && !isFixture && (
                     <>
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">

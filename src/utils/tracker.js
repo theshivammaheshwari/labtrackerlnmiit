@@ -54,7 +54,34 @@ export const LAB_TYPES = {
 
 export const CATEGORIES = LAB_TYPES.computer.categories;
 
+export const GRID_FIXTURES = {
+  fx_projector: {
+    id: 'fx_projector',
+    label: 'Projector',
+    shortLabel: 'Proj',
+    categories: ['Lamp / Dim', 'HDMI / VGA Cable', 'No Signal', 'Remote / Power', 'Focus / Alignment', 'Other'],
+  },
+  fx_screen: {
+    id: 'fx_screen',
+    label: 'Projector Screen',
+    shortLabel: 'Screen',
+    categories: ['Motor / Pull-down Jam', 'Torn / Dirty', 'Mounting', 'Remote / Switch', 'Other'],
+  },
+  fx_whiteboard: {
+    id: 'fx_whiteboard',
+    label: 'Whiteboard',
+    shortLabel: 'Board',
+    categories: ['Markers / Duster Missing', 'Surface Stain', 'Mounting', 'Other'],
+  },
+};
+
+export const FIXTURE_IDS = Object.keys(GRID_FIXTURES);
+
+export const isFixtureId = (id) =>
+  typeof id === 'string' && Object.hasOwn(GRID_FIXTURES, id);
+
 export const stationName = (id, labType = 'computer') => {
+  if (isFixtureId(id)) return GRID_FIXTURES[id].label;
   const prefix = LAB_TYPES[labType]?.unitLabel || 'PC';
   return `${prefix} ${String(id).padStart(2, '0')}`;
 };
@@ -125,9 +152,9 @@ export function validateRecords(data, totalPcs = DEFAULT_TOTAL_PCS) {
     throw new Error('Invalid backup records');
   }
   for (const [id, entry] of Object.entries(data)) {
+    const isValidPc = /^[1-9]\d*$/.test(id) && Number(id) <= totalPcs;
     if (
-      !/^[1-9]\d*$/.test(id) ||
-      Number(id) > totalPcs ||
+      (!isValidPc && !isFixtureId(id)) ||
       !entry ||
       !Object.hasOwn(STATUS_LABELS, entry.status) ||
       !Array.isArray(entry.issues) ||
@@ -157,7 +184,12 @@ export function decodeTrackerData(data, totalPcs = DEFAULT_TOTAL_PCS) {
     !validDimensions(rows, cols) ||
     !Array.isArray(seats) ||
     seats.length !== rows * cols ||
-    seats.some((n) => n !== null && (!Number.isInteger(n) || n < 1 || n > totalPcs)) ||
+    seats.some(
+      (n) =>
+        n !== null &&
+        !isFixtureId(n) &&
+        (!Number.isInteger(n) || n < 1 || n > totalPcs)
+    ) ||
     new Set(nonNullSeats).size !== nonNullSeats.length
   ) {
     throw new Error('Invalid layout');
@@ -212,17 +244,23 @@ export function buildMaintenanceLogCsv(historyMap = {}, totalPcs = DEFAULT_TOTAL
       allEntries.push({ pcId: id, ...log });
     }
   }
+  for (const fxId of FIXTURE_IDS) {
+    const logs = Array.isArray(historyMap[fxId]) ? historyMap[fxId] : [];
+    for (const log of logs) {
+      allEntries.push({ pcId: fxId, ...log });
+    }
+  }
 
   // Sort chronologically from start (oldest) to end (latest)
   allEntries.sort((a, b) => Date.parse(a.timestamp || 0) - Date.parse(b.timestamp || 0));
 
   if (allEntries.length === 0) return null;
 
-  const lines = [['Date & Time', 'PC', 'Status', 'Issues', 'Notes', 'Person Name', 'Department']];
+  const lines = [['Date & Time', 'PC / Fixture', 'Status', 'Issues', 'Notes', 'Person Name', 'Department']];
   for (const item of allEntries) {
     lines.push([
       item.timestamp ? new Date(item.timestamp).toLocaleString() : '',
-      pcName(item.pcId),
+      isFixtureId(item.pcId) ? GRID_FIXTURES[item.pcId].label : pcName(item.pcId),
       STATUS_LABELS[item.status] || item.status || '',
       Array.isArray(item.issues) ? item.issues.join(', ') : '',
       item.notes || '',

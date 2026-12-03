@@ -23,6 +23,9 @@ import {
   LayoutGrid,
   List,
   Package,
+  Projector,
+  Presentation,
+  Tv,
 } from 'lucide-react';
 import {
   auth,
@@ -43,6 +46,8 @@ import {
 } from './firebase';
 import {
   DEFAULT_TOTAL_PCS,
+  FIXTURE_IDS,
+  GRID_FIXTURES,
   LAB_TYPES,
   STATUS_LABELS,
   STATUS_STYLES,
@@ -55,6 +60,7 @@ import {
   decodeTrackerData,
   defaultLayout,
   downloadFile,
+  isFixtureId,
   pcName,
   stationName,
   validDimensions,
@@ -366,13 +372,18 @@ export default function App() {
     [layout.seats]
   );
 
-  const unplacedIds = useMemo(() => {
+  const unplacedPcIds = useMemo(() => {
     const all = [];
     for (let id = 1; id <= totalPcs; id++) {
       if (!placedSet.has(id)) all.push(id);
     }
     return all;
   }, [placedSet, totalPcs]);
+
+  const unplacedIds = useMemo(() => {
+    const unplacedFixtures = FIXTURE_IDS.filter((fxId) => !placedSet.has(fxId));
+    return [...unplacedFixtures, ...unplacedPcIds];
+  }, [placedSet, unplacedPcIds]);
 
   const counts = useMemo(() => {
     const c = { ok: 0, open: 0, progress: 0, resolved: 0, reserved: 0 };
@@ -388,7 +399,10 @@ export default function App() {
     if (!q) return true;
     const entry = records[id];
     const asset = assetsMap[id];
+    const fxLabel = isFixtureId(id) ? GRID_FIXTURES[id].label.toLowerCase() : '';
     return (
+      fxLabel.includes(q) ||
+      stationName(id, labType).toLowerCase().includes(q) ||
       pcName(id).toLowerCase().includes(q) ||
       String(id).includes(q) ||
       (entry?.issues || []).some((iss) => iss.toLowerCase().includes(q)) ||
@@ -420,7 +434,9 @@ export default function App() {
     setPicked(null);
     persistLabData(records, { ...layout, seats });
     showToast(
-      targetIndex >= 0 ? `${pcName(id)} placed.` : `${pcName(id)} moved to tray.`
+      targetIndex >= 0
+        ? `${stationName(id, labType)} placed.`
+        : `${stationName(id, labType)} moved to tray.`
     );
   };
 
@@ -1416,6 +1432,13 @@ export default function App() {
                         const entry = records[id];
                         const state = entry?.status || 'ok';
                         const style = STATUS_STYLES[state];
+                        const isFx = isFixtureId(id);
+                        const FxIcon =
+                          id === 'fx_projector'
+                            ? Projector
+                            : id === 'fx_screen'
+                            ? Tv
+                            : Presentation;
                         const dimmed =
                           !arranging &&
                           ((filter && state !== filter) || !matchesSearch(id));
@@ -1454,12 +1477,12 @@ export default function App() {
                             onClick={() => handleSeatClick(index)}
                             title={
                               entry?.issues?.length
-                                ? `${pcName(id)}: ${entry.issues.join(', ')}`
-                                : `${pcName(id)} · ${STATUS_LABELS[state]}`
+                                ? `${stationName(id, labType)}: ${entry.issues.join(', ')}`
+                                : `${stationName(id, labType)} · ${STATUS_LABELS[state]}`
                             }
                             className={`seat-tile relative flex flex-col items-center justify-center gap-0.5 transition-all duration-150 overflow-hidden ${
-                              style.card
-                            } ${style.glow} ${
+                              isFx ? 'border-dashed' : ''
+                            } ${style.card} ${style.glow} ${
                               dimmed ? 'opacity-20 grayscale pointer-events-none' : ''
                             } ${canEdit && arranging && !bulkMode ? 'cursor-grab active:cursor-grabbing' : ''} ${
                               isPicked || bulkOrder >= 0 ? 'ring-2 ring-[#F84464] scale-[1.04]' : ''
@@ -1483,10 +1506,19 @@ export default function App() {
                                 title={`Calibration / Service due (${assetsMap[id].nextCalibrationDate})`}
                               />
                             )}
-                            <span className="seat-code font-mono font-bold">
-                              <span className="sm:hidden">{String(id).padStart(2, '0')}</span>
+                            <span className="seat-code font-mono font-bold flex items-center gap-1">
+                              {isFx && <FxIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />}
+                              <span className="sm:hidden">
+                                {isFx ? GRID_FIXTURES[id].shortLabel : String(id).padStart(2, '0')}
+                              </span>
                               <span className="hidden sm:inline">
-                                {dense ? String(id).padStart(2, '0') : stationName(id, labType)}
+                                {isFx
+                                  ? dense
+                                    ? GRID_FIXTURES[id].shortLabel
+                                    : GRID_FIXTURES[id].label
+                                  : dense
+                                  ? String(id).padStart(2, '0')
+                                  : stationName(id, labType)}
                               </span>
                             </span>
                             {!dense && (
@@ -1505,8 +1537,8 @@ export default function App() {
               )}
             </section>
 
-            {/* Unplaced PCs Tray */}
-            {((canEdit && arranging) || unplacedIds.length > 0) && (
+            {/* Unplaced PCs & Fixtures Tray */}
+            {((canEdit && arranging) || unplacedPcIds.length > 0) && (
               <section
                 onDragOver={(e) => {
                   if (canEdit && arranging && draggedId !== null) e.preventDefault();
@@ -1521,9 +1553,9 @@ export default function App() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-bold text-[#1F2533]">Unplaced PCs Tray</h2>
+                    <h2 className="text-sm font-bold text-[#1F2533]">Unplaced PCs &amp; Fixtures Tray</h2>
                     <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-[#F5F5FA] text-slate-600 border border-slate-200">
-                      {unplacedIds.length}
+                      {arranging ? unplacedIds.length : unplacedPcIds.length}
                     </span>
                   </div>
                   {canEdit && arranging && picked !== null && placedSet.has(picked) && (
@@ -1533,20 +1565,29 @@ export default function App() {
                       className="px-3 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-medium text-white flex items-center gap-1.5"
                     >
                       <Undo2 className="w-3.5 h-3.5" />
-                      Return {pcName(picked)} to tray
+                      Return {stationName(picked, labType)} to tray
                     </button>
                   )}
                 </div>
 
-                {unplacedIds.length === 0 ? (
+                {(arranging ? unplacedIds : unplacedPcIds).length === 0 ? (
                   <p className="text-xs text-slate-500">
-                    All {totalPcs} PCs are placed on the lab map. Drag any PC here to unplace it.
+                    All {totalPcs} {unitPlural} and fixtures are placed on the lab map. Drag any item here to unplace it.
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
-                    {unplacedIds.map((id) => {
+                    {(arranging ? unplacedIds : unplacedPcIds).map((id) => {
                       const state = records[id]?.status || 'ok';
                       const style = STATUS_STYLES[state];
+                      const isFx = isFixtureId(id);
+                      const FxIcon =
+                        id === 'fx_projector'
+                          ? Projector
+                          : id === 'fx_screen'
+                          ? Tv
+                          : id === 'fx_whiteboard'
+                          ? Presentation
+                          : Monitor;
                       const isPicked = canEdit && arranging && !bulkMode && picked === id;
                       const bulkOrder = canEdit && arranging && bulkMode ? bulkSelected.indexOf(id) : -1;
                       return (
@@ -1557,7 +1598,7 @@ export default function App() {
                           onDragStart={(e) => {
                             if (!canEdit || bulkMode) return;
                             setDraggedId(id);
-                            e.dataTransfer.setData('text/plain', pcName(id));
+                            e.dataTransfer.setData('text/plain', stationName(id, labType));
                             e.dataTransfer.effectAllowed = 'move';
                           }}
                           onDragEnd={() => setDraggedId(null)}
@@ -1570,11 +1611,11 @@ export default function App() {
                             }
                           }}
                           className={`relative px-3 py-2 rounded-lg border-2 text-xs font-mono font-bold flex items-center gap-1.5 transition-all ${
-                            style.card
-                          } ${isPicked || bulkOrder >= 0 ? 'ring-2 ring-[#F84464]' : ''}`}
+                            isFx ? 'border-dashed' : ''
+                          } ${style.card} ${isPicked || bulkOrder >= 0 ? 'ring-2 ring-[#F84464]' : ''}`}
                         >
-                          <Monitor className="w-3.5 h-3.5" />
-                          {pcName(id)}
+                          <FxIcon className="w-3.5 h-3.5" />
+                          {stationName(id, labType)}
                           {bulkOrder >= 0 && (
                             <span className="ml-1 px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] leading-none">
                               {bulkOrder + 1}
