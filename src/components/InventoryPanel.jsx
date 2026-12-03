@@ -351,7 +351,8 @@ export default function InventoryPanel({
     } to return ${loan.qty} x ${loan.itemName}${
       loan.dueDate ? ` (Due Date: ${loan.dueDate})` : ''
     }.\n\nThank you,\n${ownerName || 'Lab In-Charge'}`;
-    return `mailto:${encodeURIComponent(loan.email || '')}?subject=${encodeURIComponent(
+    const to = encodeURIComponent(loan.email || '');
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${encodeURIComponent(
       subject
     )}&body=${encodeURIComponent(body)}`;
   };
@@ -909,11 +910,13 @@ export default function InventoryPanel({
                               </a>
                               <a
                                 href={buildEmailUrl(loan)}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 className="px-2 py-1 rounded bg-sky-50 border border-sky-300 text-sky-700 hover:bg-sky-600 hover:text-white text-[11px] font-semibold flex items-center gap-1 transition-colors"
                                 title={
                                   loan.email
-                                    ? `Send email reminder to ${loan.email}`
-                                    : 'Open email client with reminder'
+                                    ? `Send Gmail reminder to ${loan.email}`
+                                    : 'Open Gmail compose with reminder'
                                 }
                               >
                                 <Mail className="w-3 h-3" />
