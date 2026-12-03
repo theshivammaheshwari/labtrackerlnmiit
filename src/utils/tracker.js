@@ -435,7 +435,7 @@ export function buildInventoryLoansCsv(loans = []) {
     return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
   };
   const lines = [
-    ['Component', 'Qty', 'Borrower Name', 'Roll No', 'Phone', 'Purpose', 'Status', 'Issued At', 'Due Date', 'Returned At', 'Issued By'],
+    ['Component', 'Qty', 'Borrower Name', 'Roll No', 'Phone', 'Email', 'Purpose', 'Status', 'Issued At', 'Due Date', 'Returned At', 'Issued By'],
   ];
   for (const loan of loans) {
     lines.push([
@@ -444,6 +444,7 @@ export function buildInventoryLoansCsv(loans = []) {
       loan.borrowerName || '',
       loan.rollNo || '',
       loan.phone || '',
+      loan.email || '',
       loan.purpose || '',
       loan.status || '',
       loan.issuedAt ? new Date(loan.issuedAt).toLocaleString() : '',

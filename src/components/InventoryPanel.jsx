@@ -17,6 +17,7 @@ import {
   Clock,
   ShoppingCart,
   MessageCircle,
+  Mail,
 } from 'lucide-react';
 import {
   INVENTORY_CATEGORIES,
@@ -58,6 +59,7 @@ export default function InventoryPanel({
   const [borrowerName, setBorrowerName] = useState('');
   const [rollNo, setRollNo] = useState('');
   const [phone, setPhone] = useState('');
+  const [borrowerEmail, setBorrowerEmail] = useState('');
   const [purpose, setPurpose] = useState('');
   const [issueQty, setIssueQty] = useState(1);
   const [dueDate, setDueDate] = useState('');
@@ -232,6 +234,7 @@ export default function InventoryPanel({
     setBorrowerName('');
     setRollNo('');
     setPhone('');
+    setBorrowerEmail('');
     setPurpose('');
     setIssueQty(1);
     setDueDate('');
@@ -254,6 +257,7 @@ export default function InventoryPanel({
       borrowerName: borrowerName.trim(),
       rollNo: rollNo.trim().toUpperCase(),
       phone: phone.trim(),
+      email: borrowerEmail.trim(),
       purpose: purpose.trim(),
       issuedAt: new Date().toISOString(),
       dueDate: dueDate || '',
@@ -294,6 +298,7 @@ export default function InventoryPanel({
     setBorrowerName('');
     setRollNo('');
     setPhone('');
+    setBorrowerEmail('');
     setPurpose('');
     setDueDate('');
     setKitModalOpen(true);
@@ -312,6 +317,7 @@ export default function InventoryPanel({
       borrowerName: borrowerName.trim(),
       rollNo: rollNo.trim().toUpperCase(),
       phone: phone.trim(),
+      email: borrowerEmail.trim(),
       purpose: kitTag,
       issuedAt: now,
       dueDate: dueDate || '',
@@ -327,14 +333,27 @@ export default function InventoryPanel({
 
   const buildWhatsAppUrl = (loan) => {
     const digits = String(loan.phone || '').replace(/\D/g, '');
-    if (digits.length < 10) return null;
-    const intl = digits.length === 10 ? `91${digits}` : digits;
+    const intl = digits.length >= 10 ? (digits.length === 10 ? `91${digits}` : digits) : '';
     const text = `Hi ${loan.borrowerName || 'Student'}, reminder from ${
       labName || 'LNMIIT Lab'
     }: Please return ${loan.qty} x ${loan.itemName}${
       loan.dueDate ? ` (Due: ${loan.dueDate})` : ''
     }. Thank you!`;
-    return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
+    return intl
+      ? `https://wa.me/${intl}?text=${encodeURIComponent(text)}`
+      : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  };
+
+  const buildEmailUrl = (loan) => {
+    const subject = `Return Reminder: ${loan.qty} x ${loan.itemName} (${labName || 'LNMIIT Lab'})`;
+    const body = `Hi ${loan.borrowerName || 'Student'},\n\nThis is a reminder from ${
+      labName || 'LNMIIT Lab'
+    } to return ${loan.qty} x ${loan.itemName}${
+      loan.dueDate ? ` (Due Date: ${loan.dueDate})` : ''
+    }.\n\nThank you,\n${ownerName || 'Lab In-Charge'}`;
+    return `mailto:${encodeURIComponent(loan.email || '')}?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(body)}`;
   };
 
   const handleReturnLoan = (loan, markDamaged = false) => {
@@ -802,6 +821,7 @@ export default function InventoryPanel({
                   <th className="py-2.5 px-3 border-r border-white/10">Borrower</th>
                   <th className="py-2.5 px-3 border-r border-white/10">Roll No</th>
                   <th className="py-2.5 px-3 border-r border-white/10">Phone</th>
+                  <th className="py-2.5 px-3 border-r border-white/10">Email</th>
                   <th className="py-2.5 px-3 border-r border-white/10">Purpose</th>
                   <th className="py-2.5 px-3 border-r border-white/10">Issued Date</th>
                   <th className="py-2.5 px-3 border-r border-white/10">Due Date</th>
@@ -838,6 +858,9 @@ export default function InventoryPanel({
                       <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-600">
                         {loan.phone || '—'}
                       </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
+                        {loan.email || '—'}
+                      </td>
                       <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600 max-w-[180px] truncate">
                         {loan.purpose || '—'}
                       </td>
@@ -866,22 +889,36 @@ export default function InventoryPanel({
                         <td className="py-2 px-3">
                           {loan.status === 'issued' ? (
                             <div className="flex items-center justify-center gap-1.5">
-                              {buildWhatsAppUrl(loan) && (
-                                <a
-                                  href={buildWhatsAppUrl(loan)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-colors ${
-                                    isOverdue
-                                      ? 'bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-sm'
-                                      : 'bg-emerald-50 border border-emerald-300 text-emerald-700 hover:bg-[#25D366] hover:text-white'
-                                  }`}
-                                  title="Send WhatsApp return reminder"
-                                >
-                                  <MessageCircle className="w-3 h-3" />
-                                  WhatsApp
-                                </a>
-                              )}
+                              <a
+                                href={buildWhatsAppUrl(loan)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+                                  isOverdue
+                                    ? 'bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-sm'
+                                    : 'bg-emerald-50 border border-emerald-300 text-emerald-700 hover:bg-[#25D366] hover:text-white'
+                                }`}
+                                title={
+                                  loan.phone
+                                    ? 'Send WhatsApp return reminder'
+                                    : 'Open WhatsApp with reminder message (select contact)'
+                                }
+                              >
+                                <MessageCircle className="w-3 h-3" />
+                                WhatsApp
+                              </a>
+                              <a
+                                href={buildEmailUrl(loan)}
+                                className="px-2 py-1 rounded bg-sky-50 border border-sky-300 text-sky-700 hover:bg-sky-600 hover:text-white text-[11px] font-semibold flex items-center gap-1 transition-colors"
+                                title={
+                                  loan.email
+                                    ? `Send email reminder to ${loan.email}`
+                                    : 'Open email client with reminder'
+                                }
+                              >
+                                <Mail className="w-3 h-3" />
+                                Email
+                              </a>
                               <button
                                 type="button"
                                 onClick={() => handleReturnLoan(loan, false)}
@@ -1100,6 +1137,19 @@ export default function InventoryPanel({
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Email ID (for Email Reminder)
+                </label>
+                <input
+                  type="email"
+                  value={borrowerEmail}
+                  onChange={(e) => setBorrowerEmail(e.target.value)}
+                  placeholder="e.g. 22ucs001@lnmiit.ac.in"
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
@@ -1260,6 +1310,19 @@ export default function InventoryPanel({
                     className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Email ID (for Email Reminder)
+                </label>
+                <input
+                  type="email"
+                  value={borrowerEmail}
+                  onChange={(e) => setBorrowerEmail(e.target.value)}
+                  placeholder="e.g. 22ucs001@lnmiit.ac.in"
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
