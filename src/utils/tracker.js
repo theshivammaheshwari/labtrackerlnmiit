@@ -58,19 +58,19 @@ export const GRID_FIXTURES = {
   fx_projector: {
     id: 'fx_projector',
     label: 'Projector',
-    shortLabel: 'Proj',
+    shortLabel: 'PROJ',
     categories: ['Lamp / Dim', 'HDMI / VGA Cable', 'No Signal', 'Remote / Power', 'Focus / Alignment', 'Other'],
   },
   fx_screen: {
     id: 'fx_screen',
     label: 'Projector Screen',
-    shortLabel: 'Screen',
+    shortLabel: 'SCRN',
     categories: ['Motor / Pull-down Jam', 'Torn / Dirty', 'Mounting', 'Remote / Switch', 'Other'],
   },
   fx_whiteboard: {
     id: 'fx_whiteboard',
     label: 'Whiteboard',
-    shortLabel: 'Board',
+    shortLabel: 'WBRD',
     categories: ['Markers / Duster Missing', 'Surface Stain', 'Mounting', 'Other'],
   },
 };

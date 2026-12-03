@@ -79,6 +79,38 @@ function isAllowedEmail(email) {
   return typeof email === 'string' && email.toLowerCase().endsWith(ALLOWED_DOMAIN);
 }
 
+function FixtureIcon({ id, className = 'w-4 h-4' }) {
+  if (id === 'fx_projector') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        <rect x="2" y="8" width="14" height="9" rx="2" />
+        <circle cx="11" cy="12.5" r="2.2" />
+        <path d="M5 12.5h1" />
+        <path d="M16 11l6-3v9l-6-3" />
+      </svg>
+    );
+  }
+  if (id === 'fx_screen') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        <path d="M3 4h18" />
+        <rect x="4" y="4" width="16" height="12" rx="1" />
+        <path d="M12 16v4" />
+        <circle cx="12" cy="21" r="1" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <rect x="3" y="4" width="18" height="13" rx="1.5" />
+      <path d="M2 17h20" />
+      <path d="M7 9h6" />
+      <path d="M7 12.5h10" />
+      <path d="M8 17l-2 4m10-4l2 4" />
+    </svg>
+  );
+}
+
 function rowLabel(rowIndex) {
   let label = '';
   let n = rowIndex;
@@ -1433,12 +1465,6 @@ export default function App() {
                         const state = entry?.status || 'ok';
                         const style = STATUS_STYLES[state];
                         const isFx = isFixtureId(id);
-                        const FxIcon =
-                          id === 'fx_projector'
-                            ? Projector
-                            : id === 'fx_screen'
-                            ? Tv
-                            : Presentation;
                         const dimmed =
                           !arranging &&
                           ((filter && state !== filter) || !matchesSearch(id));
@@ -1506,19 +1532,24 @@ export default function App() {
                                 title={`Calibration / Service due (${assetsMap[id].nextCalibrationDate})`}
                               />
                             )}
-                            <span className="seat-code font-mono font-bold flex items-center gap-1">
-                              {isFx && <FxIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />}
-                              <span className="sm:hidden">
-                                {isFx ? GRID_FIXTURES[id].shortLabel : String(id).padStart(2, '0')}
-                              </span>
-                              <span className="hidden sm:inline">
+                            <span className="seat-code font-mono font-bold flex items-center gap-0.5">
+                              {isFx && (
+                                <FixtureIcon
+                                  id={id}
+                                  className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0"
+                                />
+                              )}
+                              <span>
                                 {isFx
-                                  ? dense
-                                    ? GRID_FIXTURES[id].shortLabel
-                                    : GRID_FIXTURES[id].label
+                                  ? GRID_FIXTURES[id].shortLabel
                                   : dense
                                   ? String(id).padStart(2, '0')
-                                  : stationName(id, labType)}
+                                  : (
+                                    <>
+                                      <span className="sm:hidden">{String(id).padStart(2, '0')}</span>
+                                      <span className="hidden sm:inline">{stationName(id, labType)}</span>
+                                    </>
+                                  )}
                               </span>
                             </span>
                             {!dense && (
@@ -1580,14 +1611,6 @@ export default function App() {
                       const state = records[id]?.status || 'ok';
                       const style = STATUS_STYLES[state];
                       const isFx = isFixtureId(id);
-                      const FxIcon =
-                        id === 'fx_projector'
-                          ? Projector
-                          : id === 'fx_screen'
-                          ? Tv
-                          : id === 'fx_whiteboard'
-                          ? Presentation
-                          : Monitor;
                       const isPicked = canEdit && arranging && !bulkMode && picked === id;
                       const bulkOrder = canEdit && arranging && bulkMode ? bulkSelected.indexOf(id) : -1;
                       return (
@@ -1614,7 +1637,11 @@ export default function App() {
                             isFx ? 'border-dashed' : ''
                           } ${style.card} ${isPicked || bulkOrder >= 0 ? 'ring-2 ring-[#F84464]' : ''}`}
                         >
-                          <FxIcon className="w-3.5 h-3.5" />
+                          {isFx ? (
+                            <FixtureIcon id={id} className="w-3.5 h-3.5" />
+                          ) : (
+                            <Monitor className="w-3.5 h-3.5" />
+                          )}
                           {stationName(id, labType)}
                           {bulkOrder >= 0 && (
                             <span className="ml-1 px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] leading-none">
