@@ -34,6 +34,7 @@ export default function InventoryPanel({
   loans = [],
   canEdit,
   ownerName,
+  ownerEmail,
   onSaveInventory,
   onToast,
 }) {
@@ -352,7 +353,8 @@ export default function InventoryPanel({
       loan.dueDate ? ` (Due Date: ${loan.dueDate})` : ''
     }.\n\nThank you,\n${ownerName || 'Lab In-Charge'}`;
     const to = encodeURIComponent(loan.email || '');
-    return `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${encodeURIComponent(
+    const authParam = ownerEmail ? `authuser=${encodeURIComponent(ownerEmail)}&` : '';
+    return `https://mail.google.com/mail/?${authParam}view=cm&fs=1&to=${to}&su=${encodeURIComponent(
       subject
     )}&body=${encodeURIComponent(body)}`;
   };

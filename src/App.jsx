@@ -1196,6 +1196,7 @@ export default function App() {
                 loans={inventoryLoans}
                 canEdit={canEdit}
                 ownerName={selectedLab.ownerName || user?.displayName || ''}
+                ownerEmail={selectedLab.ownerEmail || user?.email || ''}
                 onToast={showToast}
                 onSaveInventory={async (nextInventory, nextLoans) => {
                   if (!selectedLab || !canEdit) return;
