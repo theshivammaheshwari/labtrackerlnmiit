@@ -1545,30 +1545,34 @@ export default function App() {
                                 title={`Calibration / Service due (${assetsMap[id].nextCalibrationDate})`}
                               />
                             )}
-                            <span className="seat-code font-mono font-bold flex items-center gap-0.5">
-                              {isFx && (
+                            {isFx ? (
+                              <>
                                 <FixtureIcon
                                   id={id}
-                                  className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0"
+                                  className="w-4 h-4 sm:w-5 sm:h-5 shrink-0"
                                 />
-                              )}
-                              <span>
-                                {isFx
-                                  ? GRID_FIXTURES[id].shortLabel
-                                  : dense
-                                  ? String(id).padStart(2, '0')
-                                  : (
+                                <span className="seat-code font-mono font-bold leading-none">
+                                  {GRID_FIXTURES[id].shortLabel}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="seat-code font-mono font-bold">
+                                  {dense ? (
+                                    String(id).padStart(2, '0')
+                                  ) : (
                                     <>
                                       <span className="sm:hidden">{String(id).padStart(2, '0')}</span>
                                       <span className="hidden sm:inline">{stationName(id, labType)}</span>
                                     </>
                                   )}
-                              </span>
-                            </span>
-                            {!dense && (
-                              <span className="seat-status hidden sm:block font-medium opacity-85 truncate max-w-full">
-                                {STATUS_LABELS[state]}
-                              </span>
+                                </span>
+                                {!dense && (
+                                  <span className="seat-status hidden sm:block font-medium opacity-85 truncate max-w-full">
+                                    {STATUS_LABELS[state]}
+                                  </span>
+                                )}
+                              </>
                             )}
                           </button>
                         );
