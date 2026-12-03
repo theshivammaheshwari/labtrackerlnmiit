@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { X, Monitor, Save, Check, Lock, History, FileText, Cpu } from 'lucide-react';
-import { CATEGORIES, STATUS_LABELS, STATUS_STYLES, pcName } from '../utils/tracker';
+import { X, Monitor, Save, Check, Lock, History, FileText, Cpu, AlertTriangle, ExternalLink } from 'lucide-react';
+import { LAB_TYPES, STATUS_LABELS, STATUS_STYLES, stationName } from '../utils/tracker';
 
 const STATUS_OPTIONS = [
   { value: 'open', label: 'Open Issue', active: 'bg-[#FFF0F3] border-[#F84464] text-[#D91B42]' },
@@ -11,6 +11,7 @@ const STATUS_OPTIONS = [
 
 export default function EditorModal({
   pcId,
+  labType = 'computer',
   entry,
   history = [],
   asset = null,
@@ -21,6 +22,10 @@ export default function EditorModal({
   onSave,
   onSaveAsset,
 }) {
+  const unitLabel = LAB_TYPES[labType]?.unitLabel || 'PC';
+  const issueCategories = LAB_TYPES[labType]?.categories || LAB_TYPES.computer.categories;
+  const titleName = pcId ? stationName(pcId, labType) : '';
+
   const [tab, setTab] = useState('details');
   const [status, setStatus] = useState('open');
   const [issues, setIssues] = useState([]);
@@ -34,6 +39,8 @@ export default function EditorModal({
   const [cpuSerialNo, setCpuSerialNo] = useState('');
   const [tftModel, setTftModel] = useState('');
   const [tftSerialNo, setTftSerialNo] = useState('');
+  const [nextCalibrationDate, setNextCalibrationDate] = useState('');
+  const [sopUrl, setSopUrl] = useState('');
 
   useEffect(() => {
     if (!pcId) return;
@@ -50,6 +57,8 @@ export default function EditorModal({
     setCpuSerialNo(asset?.cpuSerialNo || asset?.serialNo || '');
     setTftModel(asset?.tftModel || '');
     setTftSerialNo(asset?.tftSerialNo || '');
+    setNextCalibrationDate(asset?.nextCalibrationDate || '');
+    setSopUrl(asset?.sopUrl || '');
   }, [pcId, entry, asset, defaultPersonName, defaultDepartment]);
 
   if (!pcId) return null;
@@ -84,10 +93,14 @@ export default function EditorModal({
       cpuSerialNo: cpuSerialNo.trim(),
       tftModel: tftModel.trim(),
       tftSerialNo: tftSerialNo.trim(),
+      nextCalibrationDate: nextCalibrationDate || '',
+      sopUrl: sopUrl.trim(),
     });
   };
 
   const currentStatus = entry?.status || 'ok';
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const isCalibDue = Boolean(asset?.nextCalibrationDate && asset.nextCalibrationDate <= todayStr);
 
   return (
     <div
@@ -104,7 +117,7 @@ export default function EditorModal({
               <Monitor className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold font-mono">{pcName(pcId)}</h2>
+              <h2 className="text-lg font-bold font-mono">{titleName}</h2>
               <p className="text-xs text-slate-300">
                 {entry?.updated
                   ? `Last updated ${new Date(entry.updated).toLocaleString()}`
@@ -158,7 +171,7 @@ export default function EditorModal({
             }`}
           >
             <Cpu className="w-3.5 h-3.5" />
-            PC Configuration
+            {labType === 'computer' ? 'PC Configuration' : 'Equipment & Calibration'}
           </button>
         </div>
 
@@ -166,16 +179,33 @@ export default function EditorModal({
           {tab === 'config' ? (
             readOnly ? (
               <div className="p-6 space-y-4">
+                {isCalibDue && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    Calibration / Preventive Service Due ({asset.nextCalibrationDate})
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {[
-                    { label: 'IP Address', value: asset?.ip, mono: true },
-                    { label: 'Operating System (OS)', value: asset?.os },
-                    { label: 'Asset Code', value: asset?.assetCode, mono: true },
-                    { label: 'CPU Model', value: asset?.cpuModel },
-                    { label: 'CPU Serial No', value: asset?.cpuSerialNo || asset?.serialNo, mono: true },
-                    { label: 'TFT Model', value: asset?.tftModel },
-                    { label: 'TFT Serial No', value: asset?.tftSerialNo, mono: true },
-                  ].map((item) => (
+                  {(labType === 'computer'
+                    ? [
+                        { label: 'IP Address', value: asset?.ip, mono: true },
+                        { label: 'Operating System (OS)', value: asset?.os },
+                        { label: 'Asset Code', value: asset?.assetCode, mono: true },
+                        { label: 'CPU Model', value: asset?.cpuModel },
+                        { label: 'CPU Serial No', value: asset?.cpuSerialNo || asset?.serialNo, mono: true },
+                        { label: 'TFT Model', value: asset?.tftModel },
+                        { label: 'TFT Serial No', value: asset?.tftSerialNo, mono: true },
+                        { label: 'Next Calibration / Service', value: asset?.nextCalibrationDate, mono: true },
+                      ]
+                    : [
+                        { label: 'Equipment / Instrument Model', value: asset?.cpuModel },
+                        { label: 'Asset Code', value: asset?.assetCode, mono: true },
+                        { label: 'Serial No', value: asset?.cpuSerialNo || asset?.serialNo, mono: true },
+                        { label: 'Next Calibration / Service', value: asset?.nextCalibrationDate, mono: true },
+                        { label: 'Secondary Unit / Probe', value: asset?.tftModel },
+                        { label: 'Secondary Serial No', value: asset?.tftSerialNo, mono: true },
+                      ]
+                  ).map((item) => (
                     <div key={item.label} className="rounded-xl border border-slate-200 bg-[#F5F5FA] p-3">
                       <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                         {item.label}
@@ -190,6 +220,17 @@ export default function EditorModal({
                     </div>
                   ))}
                 </div>
+                {asset?.sopUrl && (
+                  <a
+                    href={asset.sopUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-sky-200 bg-sky-50 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Open SOP / Safety Manual
+                  </a>
+                )}
                 <div className="flex justify-end pt-2 border-t border-slate-100">
                   <button
                     type="button"
@@ -203,32 +244,36 @@ export default function EditorModal({
             ) : (
               <form onSubmit={handleAssetSubmit} className="p-6 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      IP_Address
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={45}
-                      value={ip}
-                      onChange={(e) => setIp(e.target.value)}
-                      placeholder="e.g. 172.16.1.101"
-                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      OS
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={60}
-                      value={os}
-                      onChange={(e) => setOs(e.target.value)}
-                      placeholder="Windows / Ubuntu / Dual Boot"
-                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
-                    />
-                  </div>
+                  {labType === 'computer' && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          IP_Address
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={45}
+                          value={ip}
+                          onChange={(e) => setIp(e.target.value)}
+                          placeholder="e.g. 172.16.1.101"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          OS
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={os}
+                          onChange={(e) => setOs(e.target.value)}
+                          placeholder="Windows / Ubuntu / Dual Boot"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                    </>
+                  )}
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                       Asset_Code
@@ -238,60 +283,84 @@ export default function EditorModal({
                       maxLength={60}
                       value={assetCode}
                       onChange={(e) => setAssetCode(e.target.value)}
-                      placeholder="e.g. LNMIIT-CSE-001"
+                      placeholder="e.g. LNMIIT-LAB-001"
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      CPU_Model
+                      {labType === 'computer' ? 'CPU_Model' : 'Machine / Instrument Model'}
                     </label>
                     <input
                       type="text"
                       maxLength={80}
                       value={cpuModel}
                       onChange={(e) => setCpuModel(e.target.value)}
-                      placeholder="e.g. HP ProDesk 400 G7"
+                      placeholder={labType === 'computer' ? 'HP ProDesk 400 G7' : 'Tektronix DSO / CNC Lathe'}
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      CPU_Serial_No
+                      {labType === 'computer' ? 'CPU_Serial_No' : 'Serial No'}
                     </label>
                     <input
                       type="text"
                       maxLength={80}
                       value={cpuSerialNo}
                       onChange={(e) => setCpuSerialNo(e.target.value)}
-                      placeholder="e.g. CPU-SN-12345"
+                      placeholder="e.g. SN-12345"
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      TFT_Model
+                      {labType === 'computer' ? 'TFT_Model' : 'Secondary Unit / Probe'}
                     </label>
                     <input
                       type="text"
                       maxLength={80}
                       value={tftModel}
                       onChange={(e) => setTftModel(e.target.value)}
-                      placeholder="e.g. HP P22v G4"
+                      placeholder={labType === 'computer' ? 'HP P22v G4' : 'Optional'}
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      TFT_Serial_No
+                      {labType === 'computer' ? 'TFT_Serial_No' : 'Secondary Serial No'}
                     </label>
                     <input
                       type="text"
                       maxLength={80}
                       value={tftSerialNo}
                       onChange={(e) => setTftSerialNo(e.target.value)}
-                      placeholder="e.g. TFT-SN-67890"
+                      placeholder="Optional"
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Next Calibration / Service Due
+                    </label>
+                    <input
+                      type="date"
+                      value={nextCalibrationDate}
+                      onChange={(e) => setNextCalibrationDate(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      SOP / Safety Manual URL
+                    </label>
+                    <input
+                      type="url"
+                      maxLength={400}
+                      value={sopUrl}
+                      onChange={(e) => setSopUrl(e.target.value)}
+                      placeholder="https://... (Google Drive PDF or Manual link)"
+                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>
                 </div>
@@ -317,7 +386,7 @@ export default function EditorModal({
             <div className="p-6 space-y-3">
               {history.length === 0 ? (
                 <div className="text-center py-8 text-sm text-slate-500">
-                  No maintenance history recorded for {pcName(pcId)} yet.
+                  No maintenance history recorded for {titleName} yet.
                 </div>
               ) : (
                 <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
@@ -432,7 +501,7 @@ export default function EditorModal({
             <form onSubmit={handleSubmit} className="p-6 space-y-5">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                  Seat / PC Status
+                  {unitLabel} Status
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {STATUS_OPTIONS.map((opt) => (
@@ -458,7 +527,7 @@ export default function EditorModal({
                   Issue Tags
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {CATEGORIES.map((cat) => {
+                  {issueCategories.map((cat) => {
                     const selected = issues.includes(cat);
                     return (
                       <button

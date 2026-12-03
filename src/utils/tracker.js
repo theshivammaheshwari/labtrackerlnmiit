@@ -3,16 +3,61 @@ import * as XLSX from 'xlsx';
 export const STORAGE_KEY = 'lab-pc-tracker-v1';
 export const DEFAULT_TOTAL_PCS = 90;
 
-export const CATEGORIES = [
-  'Mouse',
-  'Keyboard',
-  'IP missing',
-  'Network',
-  'Monitor',
-  'Power',
-  'Software',
-  'Other',
-];
+export const LAB_TYPES = {
+  computer: {
+    label: 'Computer / CSE Lab',
+    unitLabel: 'PC',
+    pluralLabel: 'PCs',
+    categories: [
+      'Mouse',
+      'Keyboard',
+      'IP missing',
+      'Network',
+      'Monitor',
+      'Power',
+      'Software',
+      'Other',
+    ],
+  },
+  ece: {
+    label: 'Electronics / ECE Lab',
+    unitLabel: 'Bench',
+    pluralLabel: 'Benches',
+    categories: [
+      'CRO / DSO',
+      'Function Generator',
+      'DC Power Supply',
+      'Multimeter',
+      'Soldering',
+      'Probes',
+      'Breadboard',
+      'Power',
+      'Other',
+    ],
+  },
+  mechanical: {
+    label: 'Mechanical / Workshop',
+    unitLabel: 'Machine',
+    pluralLabel: 'Machines',
+    categories: [
+      'Calibration',
+      'Motor / Belt',
+      'Lubrication / Oil',
+      'Alignment',
+      'Safety Guard',
+      'Electrical Fault',
+      'Tooling',
+      'Other',
+    ],
+  },
+};
+
+export const CATEGORIES = LAB_TYPES.computer.categories;
+
+export const stationName = (id, labType = 'computer') => {
+  const prefix = LAB_TYPES[labType]?.unitLabel || 'PC';
+  return `${prefix} ${String(id).padStart(2, '0')}`;
+};
 
 export const STATUS_LABELS = {
   ok: 'Healthy',
@@ -79,7 +124,7 @@ export function validateRecords(data, totalPcs = DEFAULT_TOTAL_PCS) {
       !entry ||
       !Object.hasOwn(STATUS_LABELS, entry.status) ||
       !Array.isArray(entry.issues) ||
-      !entry.issues.every((issue) => CATEGORIES.includes(issue)) ||
+      !entry.issues.every((issue) => typeof issue === 'string') ||
       typeof entry.notes !== 'string' ||
       entry.notes.length > 3000 ||
       typeof entry.updated !== 'string' ||
@@ -257,6 +302,8 @@ export const INVENTORY_CATEGORIES = [
   'Microcontrollers',
   'Sensors',
   'Actuators',
+  'ECE Components & ICs',
+  'Mechanical Tools & Consumables',
   'Networking',
   'Cables & Tools',
   'Other',

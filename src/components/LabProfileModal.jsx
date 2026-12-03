@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Building2, Save } from 'lucide-react';
+import { LAB_TYPES } from '../utils/tracker';
 
 export default function LabProfileModal({
   open,
@@ -11,6 +12,7 @@ export default function LabProfileModal({
 }) {
   const [name, setName] = useState('');
   const [department, setDepartment] = useState('');
+  const [labType, setLabType] = useState('computer');
   const [location, setLocation] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [ownerPhone, setOwnerPhone] = useState('');
@@ -21,6 +23,7 @@ export default function LabProfileModal({
     if (mode === 'edit' && initialLab) {
       setName(initialLab.name || '');
       setDepartment(initialLab.department || '');
+      setLabType(initialLab.labType || 'computer');
       setLocation(initialLab.location || '');
       setOwnerName(initialLab.ownerName || '');
       setOwnerPhone(initialLab.ownerPhone || '');
@@ -28,6 +31,7 @@ export default function LabProfileModal({
     } else {
       setName('');
       setDepartment('CSE');
+      setLabType('computer');
       setLocation('');
       setOwnerName(user?.displayName || '');
       setOwnerPhone('');
@@ -46,6 +50,7 @@ export default function LabProfileModal({
     onSubmit({
       name: name.trim(),
       department: department.trim(),
+      labType,
       location: location.trim(),
       ownerName: ownerName.trim(),
       ownerPhone: ownerPhone.trim(),
@@ -166,10 +171,27 @@ export default function LabProfileModal({
             </div>
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Lab Type *
+            </label>
+            <select
+              value={labType}
+              onChange={(e) => setLabType(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3.5 py-2 text-sm font-semibold text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+            >
+              {Object.entries(LAB_TYPES).map(([key, meta]) => (
+                <option key={key} value={key}>
+                  {meta.label} ({meta.pluralLabel})
+                </option>
+              ))}
+            </select>
+          </div>
+
           {mode === 'create' && (
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Total PCs in Lab
+                Total {LAB_TYPES[labType]?.pluralLabel || 'Units'} in Lab
               </label>
               <input
                 type="number"

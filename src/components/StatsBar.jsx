@@ -45,11 +45,23 @@ const CARDS = [
   },
 ];
 
-export default function StatsBar({ counts, totalPcs = DEFAULT_TOTAL_PCS, filter, onFilterChange }) {
+export default function StatsBar({
+  counts,
+  totalPcs = DEFAULT_TOTAL_PCS,
+  unitPlural = 'PCs',
+  filter,
+  onFilterChange,
+}) {
   const safeTotal = Math.max(1, totalPcs);
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
       {CARDS.map(({ key, label, icon: Icon, accent, border, ring }, idx) => {
+        const displayLabel =
+          key === ''
+            ? `Total Lab ${unitPlural}`
+            : key === 'ok'
+            ? `Healthy ${unitPlural}`
+            : label;
         const value = key === '' ? totalPcs : counts[key] || 0;
         const active = filter === key;
         return (
@@ -65,7 +77,7 @@ export default function StatsBar({ counts, totalPcs = DEFAULT_TOTAL_PCS, filter,
           >
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                {label}
+                {displayLabel}
               </span>
               <Icon className={`w-4 h-4 ${accent} transition-transform group-hover:scale-110`} />
             </div>

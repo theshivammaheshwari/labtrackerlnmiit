@@ -43,6 +43,7 @@ import {
 } from './firebase';
 import {
   DEFAULT_TOTAL_PCS,
+  LAB_TYPES,
   STATUS_LABELS,
   STATUS_STYLES,
   buildCsv,
@@ -53,6 +54,7 @@ import {
   defaultLayout,
   downloadFile,
   pcName,
+  stationName,
   validDimensions,
 } from './utils/tracker';
 import StatsBar from './components/StatsBar';
@@ -91,6 +93,7 @@ export default function App() {
     text: 'Connecting to Firebase...',
   });
   const [toast, setToast] = useState('');
+  const [deptFilter, setDeptFilter] = useState('');
   const [filter, setFilter] = useState('');
   const [search, setSearch] = useState('');
   const [arranging, setArranging] = useState(false);
@@ -170,17 +173,37 @@ export default function App() {
     setPicked(null);
   }, [selectedLabId]);
 
+  const departments = useMemo(() => {
+    const set = new Set(labs.map((l) => (l.department || '').trim()).filter(Boolean));
+    return [...set].sort();
+  }, [labs]);
+
+  const filteredLabs = useMemo(() => {
+    if (!deptFilter) return labs;
+    return labs.filter((l) => (l.department || '').trim() === deptFilter);
+  }, [labs, deptFilter]);
+
+  useEffect(() => {
+    if (filteredLabs.length > 0 && !filteredLabs.some((l) => l.id === selectedLabId)) {
+      setSelectedLabId(filteredLabs[0].id);
+    }
+  }, [filteredLabs, selectedLabId]);
+
   const selectedLab = useMemo(
     () => labs.find((l) => l.id === selectedLabId) || null,
     [labs, selectedLabId]
   );
 
+  const labType = selectedLab?.labType || 'computer';
+  const unitLabel = LAB_TYPES[labType]?.unitLabel || 'PC';
+  const unitPlural = LAB_TYPES[labType]?.pluralLabel || 'PCs';
   const totalPcs = selectedLab?.totalPcs || DEFAULT_TOTAL_PCS;
   const canEdit = Boolean(user && selectedLab && user.uid === selectedLab.ownerUid);
   const historyMap = selectedLab?.history || {};
   const assetsMap = selectedLab?.assets || {};
   const inventoryList = selectedLab?.inventory || [];
   const inventoryLoans = selectedLab?.inventoryLoans || [];
+  const todayStr = new Date().toISOString().slice(0, 10);
 
   // Private In-Charge Notes (ONLY fetched when user is the lab owner)
   useEffect(() => {
@@ -280,6 +303,7 @@ export default function App() {
         await updateDoc(doc(db, 'labs', selectedLab.id), {
           name: formValues.name,
           department: formValues.department,
+          labType: formValues.labType || 'computer',
           location: formValues.location,
           ownerName: formValues.ownerName,
           ownerPhone: formValues.ownerPhone,
@@ -291,6 +315,7 @@ export default function App() {
         const created = await addDoc(labsCollection, {
           name: formValues.name,
           department: formValues.department,
+          labType: formValues.labType || 'computer',
           location: formValues.location,
           ownerName: formValues.ownerName,
           ownerPhone: formValues.ownerPhone,
@@ -813,7 +838,41 @@ export default function App() {
 
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
         {/* Lab Selector & Lab Profile Card */}
-        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+          {departments.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pb-2.5 border-b border-slate-100">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                Department:
+              </span>
+              <button
+                type="button"
+                onClick={() => setDeptFilter('')}
+                className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                  deptFilter === ''
+                    ? 'bg-[#333545] text-white border-[#333545]'
+                    : 'bg-[#F5F5FA] text-slate-600 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                All Labs ({labs.length})
+              </button>
+              {departments.map((dept) => (
+                <button
+                  key={dept}
+                  type="button"
+                  onClick={() => setDeptFilter(deptFilter === dept ? '' : dept)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                    deptFilter === dept
+                      ? 'bg-[#F84464] text-white border-[#F84464]'
+                      : 'bg-[#F5F5FA] text-slate-600 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {dept}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
             <div className="p-2.5 rounded-lg bg-[#FFF0F3] text-[#F84464]">
               <Building2 className="w-5 h-5" />
@@ -831,10 +890,10 @@ export default function App() {
                 onChange={(e) => setSelectedLabId(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-semibold text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
               >
-                {labs.length === 0 ? (
+                {filteredLabs.length === 0 ? (
                   <option value="">No labs available yet</option>
                 ) : (
-                  labs.map((lab) => (
+                  filteredLabs.map((lab) => (
                     <option key={lab.id} value={lab.id}>
                       {lab.name} — {lab.location}
                     </option>
@@ -960,6 +1019,7 @@ export default function App() {
               </>
             )}
           </div>
+          </div>
         </section>
 
         {!selectedLab ? (
@@ -996,7 +1056,7 @@ export default function App() {
                 }`}
               >
                 <Monitor className="w-4 h-4 text-[#F84464]" />
-                PC Seat Map ({totalPcs})
+                {unitLabel} Floor Map ({totalPcs})
               </button>
               <button
                 type="button"
@@ -1042,6 +1102,7 @@ export default function App() {
             <StatsBar
               counts={counts}
               totalPcs={totalPcs}
+              unitPlural={unitPlural}
               filter={filter}
               onFilterChange={setFilter}
             />
@@ -1294,10 +1355,16 @@ export default function App() {
                                 {bulkOrder + 1}
                               </span>
                             )}
+                            {bulkOrder < 0 && assetsMap[id]?.nextCalibrationDate && assetsMap[id].nextCalibrationDate <= todayStr && (
+                              <span
+                                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white"
+                                title={`Calibration / Service due (${assetsMap[id].nextCalibrationDate})`}
+                              />
+                            )}
                             <span className="seat-code font-mono font-bold">
                               <span className="sm:hidden">{String(id).padStart(2, '0')}</span>
                               <span className="hidden sm:inline">
-                                {dense ? String(id).padStart(2, '0') : pcName(id)}
+                                {dense ? String(id).padStart(2, '0') : stationName(id, labType)}
                               </span>
                             </span>
                             {!dense && (
@@ -1424,6 +1491,7 @@ export default function App() {
 
       <EditorModal
         pcId={editingPcId}
+        labType={labType}
         entry={editingPcId ? records[editingPcId] : null}
         history={editingPcId ? historyMap[editingPcId] || [] : []}
         asset={editingPcId ? assetsMap[editingPcId] || null : null}
