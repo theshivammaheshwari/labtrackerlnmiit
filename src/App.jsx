@@ -26,6 +26,7 @@ import {
   Projector,
   Presentation,
   Tv,
+  Shield,
 } from 'lucide-react';
 import {
   auth,
@@ -35,6 +36,7 @@ import {
   collection,
   doc,
   addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   onSnapshot,
@@ -73,6 +75,7 @@ import EditorModal from './components/EditorModal';
 import LabProfileModal from './components/LabProfileModal';
 import PrivateNotesModal from './components/PrivateNotesModal';
 import InventoryPanel from './components/InventoryPanel';
+import AdminPanelModal, { DEFAULT_ALLOWED_EMAILS } from './components/AdminPanelModal';
 
 const ALLOWED_DOMAIN = '@lnmiit.ac.in';
 const SELECTED_LAB_KEY = 'lab-tracker-selected-lab';
@@ -171,10 +174,19 @@ export default function App() {
   const [profileModal, setProfileModal] = useState({ open: false, mode: 'create' });
   const [privateNotes, setPrivateNotes] = useState([]);
   const [notesModalOpen, setNotesModalOpen] = useState(false);
+  const [allowedEmails, setAllowedEmails] = useState(DEFAULT_ALLOWED_EMAILS);
+  const [allowedLoaded, setAllowedLoaded] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const fileInputRef = useRef(null);
   const assetInputRef = useRef(null);
 
   const showToast = (msg) => setToast(msg);
+
+  const isAuthorizedCreator = (email) =>
+    typeof email === 'string' &&
+    isAllowedEmail(email) &&
+    allowedEmails.includes(email.trim().toLowerCase());
 
   useEffect(() => {
     if (!toast) return;
@@ -182,21 +194,51 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Listen to Firebase Auth and enforce @lnmiit.ac.in domain
+  // Listen to authorized lab creator emails in Firestore
+  useEffect(() => {
+    const configRef = doc(db, 'config', 'allowedUsers');
+    const unsub = onSnapshot(
+      configRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setAllowedEmails(DEFAULT_ALLOWED_EMAILS);
+          setAllowedLoaded(true);
+          setDoc(configRef, {
+            emails: DEFAULT_ALLOWED_EMAILS,
+            updatedAt: new Date().toISOString(),
+          }).catch(() => {});
+          return;
+        }
+        const list = Array.isArray(snap.data()?.emails)
+          ? snap.data().emails.map((e) => String(e).trim().toLowerCase()).filter(Boolean)
+          : DEFAULT_ALLOWED_EMAILS;
+        setAllowedEmails(list);
+        setAllowedLoaded(true);
+      },
+      (err) => {
+        console.error('Allowed users listener error:', err);
+        setAllowedEmails(DEFAULT_ALLOWED_EMAILS);
+        setAllowedLoaded(true);
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  // Listen to Firebase Auth and enforce whitelist
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
-      if (currentUser && !isAllowedEmail(currentUser.email)) {
+      if (currentUser && allowedLoaded && !isAuthorizedCreator(currentUser.email)) {
         await signOut(auth);
         setUser(null);
         setAuthLoading(false);
-        showToast('Only @lnmiit.ac.in Google accounts are allowed.');
+        showToast('Access denied: Your email is not authorized to create/edit labs.');
         return;
       }
       setUser(currentUser);
       setAuthLoading(false);
     });
     return () => unsub();
-  }, []);
+  }, [allowedLoaded, allowedEmails]);
 
   // Listen to all labs in Firestore (publicly readable)
   useEffect(() => {
@@ -308,9 +350,9 @@ export default function App() {
   const handleGoogleLogin = async () => {
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      if (!isAllowedEmail(result.user?.email)) {
+      if (!isAuthorizedCreator(result.user?.email)) {
         await signOut(auth);
-        showToast('Access denied: Only @lnmiit.ac.in Google accounts are allowed.');
+        showToast('Access denied: Your email is not authorized. Contact Admin.');
         return;
       }
       showToast(`Signed in as ${result.user.displayName || result.user.email}`);
@@ -1023,6 +1065,20 @@ export default function App() {
                 Sign in (@lnmiit.ac.in)
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setAdminOpen(true)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition-colors ${
+                isAdmin
+                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                  : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
+              }`}
+              title="Admin Login & User Whitelist Management"
+            >
+              <Shield className="w-3.5 h-3.5" />
+              {isAdmin ? 'Admin Panel' : 'Admin'}
+            </button>
           </div>
         </div>
       </header>
@@ -1817,6 +1873,34 @@ export default function App() {
           onDeleteNote={handleDeletePrivateNote}
         />
       )}
+
+      <AdminPanelModal
+        open={adminOpen}
+        isAdmin={isAdmin}
+        allowedEmails={allowedEmails}
+        onClose={() => setAdminOpen(false)}
+        onAdminLogin={() => {
+          setIsAdmin(true);
+          showToast('Logged in as Admin.');
+        }}
+        onAdminLogout={() => {
+          setIsAdmin(false);
+          setAdminOpen(false);
+          showToast('Admin logged out.');
+        }}
+        onSaveEmails={async (nextEmails) => {
+          try {
+            await setDoc(doc(db, 'config', 'allowedUsers'), {
+              emails: nextEmails,
+              updatedAt: new Date().toISOString(),
+            });
+          } catch (err) {
+            console.error('Save allowed users error:', err);
+            showToast('Could not save to Firestore. Check config/allowedUsers rules.');
+          }
+        }}
+        onToast={showToast}
+      />
 
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#333545] text-white text-sm font-medium shadow-xl border border-white/10">
