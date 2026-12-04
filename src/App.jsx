@@ -1462,13 +1462,6 @@ export default function App() {
                 </div>
               ) : (
                 <>
-                  <div className="mb-4 flex flex-col items-center">
-                    <div className="w-full max-w-md h-3 border-t-4 border-sky-300/80 rounded-t-[100%] shadow-[0_-6px_14px_-4px_rgba(56,189,248,0.35)]" />
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400 text-center">
-                      All eyes this way · Front of {selectedLab.name}
-                    </span>
-                  </div>
-
                   <div className="seat-map-wrap space-y-1.5 sm:space-y-2">
                     {rowsArray.map((rowSeats, rIdx) => (
                       <div
