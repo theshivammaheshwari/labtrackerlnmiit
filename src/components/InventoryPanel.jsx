@@ -27,8 +27,13 @@ import {
   downloadFile,
   parseInventoryExcel,
 } from '../utils/tracker';
+import {
+  downloadStockRegisterPdf,
+  downloadIssueRegisterPdf,
+} from '../utils/pdfRegisters';
 
 export default function InventoryPanel({
+  lab,
   labName,
   inventory = [],
   loans = [],
@@ -542,6 +547,32 @@ export default function InventoryPanel({
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
                   Register (Excel)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap);
+                    if (!ok) onToast('No components in stock yet.');
+                    else onToast('Official Stock Register (PDF) downloaded!');
+                  }}
+                  className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
+                  title="Download Official Stock Register (PDF) with Index & Signatures"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#F84464]" />
+                  Stock PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ok = downloadIssueRegisterPdf(lab || { name: labName }, loans);
+                    if (!ok) onToast('No issue/return records yet.');
+                    else onToast('Official Issue/Return Register (PDF) downloaded!');
+                  }}
+                  className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
+                  title="Download Official Issue / Return Register (PDF) with Index & Signatures"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#F84464]" />
+                  Issue PDF
                 </button>
                 <input
                   ref={excelInputRef}

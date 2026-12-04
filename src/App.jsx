@@ -66,6 +66,7 @@ import {
   stationName,
   validDimensions,
 } from './utils/tracker';
+import { downloadMaintenanceRegisterPdf } from './utils/pdfRegisters';
 import StatsBar from './components/StatsBar';
 import LayoutToolbar from './components/LayoutToolbar';
 import EditorModal from './components/EditorModal';
@@ -936,6 +937,24 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
+                        const ok = downloadMaintenanceRegisterPdf(
+                          selectedLab,
+                          historyMap,
+                          totalPcs,
+                          labType
+                        );
+                        if (!ok) showToast('No maintenance log entries recorded yet.');
+                        else showToast('Official Maintenance Register (PDF) downloaded!');
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-[#F84464] border border-white/20 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
+                      title="Download Official Maintenance Register (PDF) with Index & Signatures"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Maint. PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
                         downloadCompleteLabWorkbook(selectedLab, records, totalPcs, labType);
                         showToast('Complete multi-sheet Excel (.xlsx) downloaded!');
                       }}
@@ -1273,6 +1292,7 @@ export default function App() {
 
             {activeSection === 'inventory' ? (
               <InventoryPanel
+                lab={selectedLab}
                 labName={selectedLab.name}
                 inventory={inventoryList}
                 loans={inventoryLoans}
