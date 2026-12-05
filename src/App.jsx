@@ -1948,7 +1948,7 @@ export default function App() {
                             }
                             className={`seat-tile relative flex flex-col items-center justify-center gap-0.5 transition-all duration-150 overflow-hidden ${
                               isFx ? 'border-dashed' : ''
-                            } ${style.card} ${style.glow} ${
+                            } ${labType === 'ece' && !isFx ? '!min-h-[64px] sm:!min-h-[82px] !p-1.5' : ''} ${style.card} ${style.glow} ${
                               dimmed ? 'opacity-20 grayscale pointer-events-none' : ''
                             } ${canEdit && arranging && !bulkMode ? 'cursor-grab active:cursor-grabbing' : ''} ${
                               isPicked || bulkOrder >= 0 ? 'ring-2 ring-[#F84464] scale-[1.04]' : ''
@@ -1994,25 +1994,40 @@ export default function App() {
                                     </>
                                   )}
                                 </span>
-                                {!dense && (
-                                  <span className="seat-status hidden sm:block font-medium opacity-85 truncate max-w-full">
-                                    {labType === 'ece'
-                                      ? (() => {
-                                          const bItems = assetsMap[id]?.benchItems || defaultBenchEquipment();
-                                          const faulty = ECE_BENCH_EQUIPMENT.filter(
-                                            (eq) => bItems[eq.code]?.status === 'faulty'
-                                          ).length;
-                                          const activeTotal = ECE_BENCH_EQUIPMENT.reduce(
-                                            (acc, eq) => acc + (Number(bItems[eq.code]?.qty ?? eq.defaultQty) || 0),
-                                            0
+                                {labType === 'ece' ? (
+                                  (() => {
+                                    const bItems = assetsMap[id]?.benchItems || defaultBenchEquipment();
+                                    return (
+                                      <div className="mt-1 w-full grid grid-cols-4 gap-0.5 px-0.5">
+                                        {ECE_BENCH_EQUIPMENT.map((eq) => {
+                                          const slot = bItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
+                                          const qty = Number(slot.qty) || 0;
+                                          const isFaulty = slot.status === 'faulty';
+                                          return (
+                                            <span
+                                              key={eq.code}
+                                              title={`${eq.name}: Qty ${qty} (${isFaulty ? 'Faulty' : 'OK'})`}
+                                              className={`rounded-[3px] px-0.5 py-[1px] text-[7px] sm:text-[8px] font-mono font-bold leading-tight text-center truncate border ${
+                                                qty === 0
+                                                  ? 'bg-slate-100 text-slate-400 border-slate-200 border-dashed'
+                                                  : isFaulty
+                                                  ? 'bg-[#F84464] text-white border-[#D91B42]'
+                                                  : 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/40'
+                                              }`}
+                                            >
+                                              {eq.code}
+                                              {qty > 1 ? `×${qty}` : ''}
+                                            </span>
                                           );
-                                          return faulty > 0
-                                            ? `${faulty} Eq Faulty`
-                                            : `${activeTotal} Eq · ${STATUS_LABELS[state]}`;
-                                        })()
-                                      : STATUS_LABELS[state]}
+                                        })}
+                                      </div>
+                                    );
+                                  })()
+                                ) : !dense ? (
+                                  <span className="seat-status hidden sm:block font-medium opacity-85 truncate max-w-full">
+                                    {STATUS_LABELS[state]}
                                   </span>
-                                )}
+                                ) : null}
                               </>
                             )}
                           </button>
