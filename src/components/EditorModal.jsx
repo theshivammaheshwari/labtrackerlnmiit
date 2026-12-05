@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Monitor, Save, Check, Lock, History, FileText, Cpu, AlertTriangle, ExternalLink, Send } from 'lucide-react';
-import { GRID_FIXTURES, LAB_TYPES, STATUS_LABELS, STATUS_STYLES, isFixtureId, stationName } from '../utils/tracker';
+import { ECE_BENCH_EQUIPMENT, GRID_FIXTURES, LAB_TYPES, STATUS_LABELS, STATUS_STYLES, defaultBenchEquipment, isFixtureId, stationName } from '../utils/tracker';
 
 const STATUS_OPTIONS = [
   { value: 'open', label: 'Open Issue', active: 'bg-[#FFF0F3] border-[#F84464] text-[#D91B42]' },
@@ -58,6 +58,7 @@ export default function EditorModal({
   const [tftSerialNo, setTftSerialNo] = useState('');
   const [nextCalibrationDate, setNextCalibrationDate] = useState('');
   const [sopUrl, setSopUrl] = useState('');
+  const [benchItems, setBenchItems] = useState(() => defaultBenchEquipment());
 
   useEffect(() => {
     if (!pcId) return;
@@ -82,6 +83,7 @@ export default function EditorModal({
     setTftSerialNo(asset?.tftSerialNo || '');
     setNextCalibrationDate(asset?.nextCalibrationDate || '');
     setSopUrl(asset?.sopUrl || '');
+    setBenchItems(asset?.benchItems || defaultBenchEquipment());
   }, [pcId, entry, asset, defaultPersonName, defaultDepartment]);
 
   if (!pcId) return null;
@@ -121,6 +123,7 @@ export default function EditorModal({
       tftSerialNo: tftSerialNo.trim(),
       nextCalibrationDate: nextCalibrationDate || '',
       sopUrl: sopUrl.trim(),
+      ...(labType === 'ece' && !isFixture ? { benchItems } : {}),
     });
   };
 
@@ -269,6 +272,38 @@ export default function EditorModal({
                     Open SOP / Safety Manual
                   </a>
                 )}
+                {labType === 'ece' && !isFixture && (
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="bg-[#333545] text-white px-3.5 py-2 text-xs font-bold">
+                      Bench Equipment (7 Instruments)
+                    </div>
+                    <div className="divide-y divide-slate-200 bg-white">
+                      {ECE_BENCH_EQUIPMENT.map((eq) => {
+                        const slot = benchItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
+                        return (
+                          <div key={eq.code} className="px-3.5 py-2 flex items-center justify-between text-xs">
+                            <div>
+                              <span className="font-mono font-bold text-[#1F2533] mr-2">{eq.code}</span>
+                              <span className="text-slate-600">{eq.name}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-[#1F2533]">Qty: {slot.qty}</span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  slot.status === 'faulty'
+                                    ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/40'
+                                    : 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
+                                }`}
+                              >
+                                {slot.status === 'faulty' ? 'Faulty' : 'OK'}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <div className="flex justify-end pt-2 border-t border-slate-100">
                   <button
                     type="button"
@@ -402,6 +437,75 @@ export default function EditorModal({
                     />
                   </div>
                 </div>
+                {labType === 'ece' && !isFixture && (
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="bg-[#333545] text-white px-3.5 py-2 text-xs font-bold flex items-center justify-between">
+                      <span>Bench Equipment (7 Instruments)</span>
+                      <span className="text-[10px] font-normal text-slate-300">Adjust Qty or Status</span>
+                    </div>
+                    <div className="divide-y divide-slate-200 bg-white">
+                      {ECE_BENCH_EQUIPMENT.map((eq) => {
+                        const slot = benchItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
+                        return (
+                          <div key={eq.code} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0">
+                              <span className="font-mono font-bold text-[#1F2533] mr-1.5">{eq.code}</span>
+                              <span className="text-slate-500 text-[11px] truncate">{eq.name}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setBenchItems((prev) => ({
+                                      ...prev,
+                                      [eq.code]: { ...slot, qty: Math.max(0, (slot.qty ?? eq.defaultQty) - 1) },
+                                    }))
+                                  }
+                                  className="w-5 h-5 rounded border border-slate-300 bg-[#F5F5FA] hover:bg-slate-200 font-mono"
+                                >
+                                  -
+                                </button>
+                                <span className="w-5 text-center font-mono font-bold">{slot.qty}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setBenchItems((prev) => ({
+                                      ...prev,
+                                      [eq.code]: { ...slot, qty: (slot.qty ?? eq.defaultQty) + 1 },
+                                    }))
+                                  }
+                                  className="w-5 h-5 rounded border border-slate-300 bg-[#F5F5FA] hover:bg-slate-200 font-mono"
+                                >
+                                  +
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setBenchItems((prev) => ({
+                                    ...prev,
+                                    [eq.code]: {
+                                      ...slot,
+                                      status: slot.status === 'faulty' ? 'ok' : 'faulty',
+                                    },
+                                  }))
+                                }
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  slot.status === 'faulty'
+                                    ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]'
+                                    : 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/40'
+                                }`}
+                              >
+                                {slot.status === 'faulty' ? 'Faulty' : 'OK'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
                   <button
                     type="button"

@@ -51,6 +51,7 @@ import {
 } from './firebase';
 import {
   DEFAULT_TOTAL_PCS,
+  ECE_BENCH_EQUIPMENT,
   FIXTURE_IDS,
   GRID_FIXTURES,
   LAB_TYPES,
@@ -64,6 +65,7 @@ import {
   downloadCompleteLabWorkbook,
   parseAssetExcel,
   decodeTrackerData,
+  defaultBenchEquipment,
   defaultLayout,
   downloadFile,
   isFixtureId,
@@ -494,6 +496,7 @@ export default function App() {
           location: formValues.location,
           ownerName: formValues.ownerName,
           ownerPhone: formValues.ownerPhone,
+          totalPcs: formValues.totalPcs,
           updatedAt: new Date().toISOString(),
         });
         showToast('Lab profile updated.');
@@ -1771,6 +1774,40 @@ export default function App() {
                 )}
               </div>
 
+              {labType === 'ece' && (
+                <div className="mb-4 rounded-xl border border-slate-200 bg-[#F5F5FA] p-3 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">
+                    Bench Equipment Totals:
+                  </span>
+                  {ECE_BENCH_EQUIPMENT.map((eq) => {
+                    let qtySum = 0;
+                    let faultyCount = 0;
+                    for (let id = 1; id <= totalPcs; id++) {
+                      const items = assetsMap[id]?.benchItems || defaultBenchEquipment();
+                      const slot = items[eq.code] || { qty: eq.defaultQty, status: 'ok' };
+                      qtySum += Number(slot.qty) || 0;
+                      if (slot.status === 'faulty') faultyCount++;
+                    }
+                    return (
+                      <span
+                        key={eq.code}
+                        title={`${eq.name} (Total across ${totalPcs} benches)`}
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold flex items-center gap-1.5 ${
+                          faultyCount > 0
+                            ? 'bg-[#FFF0F3] border-[#F84464]/40 text-[#D91B42]'
+                            : 'bg-white border-slate-200 text-[#1F2533]'
+                        }`}
+                      >
+                        <span>{eq.code}: {qtySum}</span>
+                        {faultyCount > 0 && (
+                          <span className="text-[10px] text-[#D91B42]">({faultyCount} faulty)</span>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+
               {viewMode === 'list' && !arranging ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {Array.from({ length: totalPcs }, (_, i) => i + 1)
@@ -1959,7 +1996,21 @@ export default function App() {
                                 </span>
                                 {!dense && (
                                   <span className="seat-status hidden sm:block font-medium opacity-85 truncate max-w-full">
-                                    {STATUS_LABELS[state]}
+                                    {labType === 'ece'
+                                      ? (() => {
+                                          const bItems = assetsMap[id]?.benchItems || defaultBenchEquipment();
+                                          const faulty = ECE_BENCH_EQUIPMENT.filter(
+                                            (eq) => bItems[eq.code]?.status === 'faulty'
+                                          ).length;
+                                          const activeTotal = ECE_BENCH_EQUIPMENT.reduce(
+                                            (acc, eq) => acc + (Number(bItems[eq.code]?.qty ?? eq.defaultQty) || 0),
+                                            0
+                                          );
+                                          return faulty > 0
+                                            ? `${faulty} Eq Faulty`
+                                            : `${activeTotal} Eq · ${STATUS_LABELS[state]}`;
+                                        })()
+                                      : STATUS_LABELS[state]}
                                   </span>
                                 )}
                               </>

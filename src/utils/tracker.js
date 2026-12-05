@@ -85,6 +85,24 @@ export const GRID_FIXTURES = {
 
 export const FIXTURE_IDS = Object.keys(GRID_FIXTURES);
 
+export const ECE_BENCH_EQUIPMENT = [
+  { code: 'KPS', name: 'Klystron Power Supply', defaultQty: 1 },
+  { code: 'GPS', name: 'Gunn Power Supply', defaultQty: 1 },
+  { code: 'SS', name: 'Slotted Section', defaultQty: 1 },
+  { code: 'VSWR', name: 'Voltage Standing Wave Ratio', defaultQty: 1 },
+  { code: 'DFM', name: 'Digital Frequency Meter', defaultQty: 1 },
+  { code: 'CRO', name: 'Cathode Ray Oscilloscope', defaultQty: 1 },
+  { code: 'VNA', name: 'Vector Network Analyzer', defaultQty: 2 },
+];
+
+export function defaultBenchEquipment() {
+  const map = {};
+  for (const eq of ECE_BENCH_EQUIPMENT) {
+    map[eq.code] = { qty: eq.defaultQty, status: 'ok' };
+  }
+  return map;
+}
+
 export const isFixtureId = (id) =>
   typeof id === 'string' && Object.hasOwn(GRID_FIXTURES, id);
 

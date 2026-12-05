@@ -188,21 +188,19 @@ export default function LabProfileModal({
             </select>
           </div>
 
-          {mode === 'create' && (
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Total {LAB_TYPES[labType]?.pluralLabel || 'Units'} in Lab
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={180}
-                value={totalPcs}
-                onChange={(e) => setTotalPcs(Number(e.target.value))}
-                className="w-32 rounded-lg border border-slate-300 bg-[#F5F5FA] px-3.5 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
-              />
-            </div>
-          )}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              Total {LAB_TYPES[labType]?.pluralLabel || 'Units'} in Lab
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={180}
+              value={totalPcs}
+              onChange={(e) => setTotalPcs(Number(e.target.value))}
+              className="w-32 rounded-lg border border-slate-300 bg-[#F5F5FA] px-3.5 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+            />
+          </div>
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
             <button
