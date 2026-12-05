@@ -1058,12 +1058,15 @@ export default function App() {
       <header className="sticky top-0 z-30 bg-[#333545] text-white shadow-md">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="px-2.5 py-2 rounded-lg bg-[#F84464] text-white font-bold text-sm tracking-tight shadow-sm flex items-center gap-1.5">
-              <Monitor className="w-4 h-4" />
-              <span>LNMIIT</span>
+            <div className="bg-white rounded-lg px-2 py-1 shadow-sm border border-white/80 flex items-center justify-center shrink-0">
+              <img
+                src="/lnmiit-logo.svg"
+                alt="LNMIIT - The LNM Institute of Information Technology"
+                className="h-9 sm:h-10 w-auto object-contain"
+              />
             </div>
             <div>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-white">
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
                 LNMIIT Central Lab Portal
               </h1>
               <p className="text-[11px] text-slate-300">

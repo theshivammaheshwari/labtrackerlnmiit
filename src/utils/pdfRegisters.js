@@ -9,55 +9,103 @@ import {
   stationName,
 } from './tracker';
 
+function drawLnmiitLogo(doc, x, y, width, height) {
+  // Crisp white logo card
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(x, y, width, height, 1.5, 1.5, 'F');
+
+  // Top-right 6-square orange stepped grid
+  const sq = Math.min(width, height) * 0.145;
+  const gap = sq * 0.18;
+  const gridRight = x + width - 2;
+  const gridTop = y + 1.8;
+
+  doc.setFillColor(217, 83, 0); // #D95300
+  // Row 1 (3 squares)
+  doc.rect(gridRight - 3 * sq - 2 * gap, gridTop, sq, sq, 'F');
+  doc.rect(gridRight - 2 * sq - gap, gridTop, sq, sq, 'F');
+  doc.rect(gridRight - sq, gridTop, sq, sq, 'F');
+  // Row 2 (2 squares)
+  doc.rect(gridRight - 2 * sq - gap, gridTop + sq + gap, sq, sq, 'F');
+  doc.rect(gridRight - sq, gridTop + sq + gap, sq, sq, 'F');
+  // Row 3 (1 square)
+  doc.rect(gridRight - sq, gridTop + 2 * (sq + gap), sq, sq, 'F');
+
+  // Blue wordmark & subtitle
+  doc.setTextColor(0, 90, 156); // #005A9C
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14.5);
+  doc.text('LNMIIT', x + 2.2, y + height * 0.54);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(5.4);
+  doc.text('The LNM Institute of', x + 2.3, y + height * 0.74);
+  doc.text('Information Technology', x + 2.3, y + height * 0.9);
+}
+
 function addOfficialHeader(doc, registerTitle, lab) {
   const pageWidth = doc.internal.pageSize.getWidth();
 
-  // Top charcoal bar (BookMyShow / LNMIIT Register header)
+  // Top charcoal bar (LNMIIT Register header)
   doc.setFillColor(51, 53, 69); // #333545
-  doc.rect(14, 12, pageWidth - 28, 22, 'F');
+  doc.rect(14, 11, pageWidth - 28, 24, 'F');
+
+  // Official LNMIIT Logo card on the left
+  drawLnmiitLogo(doc, 16, 13, 42, 20);
+
+  // Header titles centered in the area to the right of the logo
+  const textCenterX = (60 + (pageWidth - 14)) / 2;
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.text('THE LNM INSTITUTE OF INFORMATION TECHNOLOGY (LNMIIT)', pageWidth / 2, 20, {
+  doc.setFontSize(11);
+  doc.text('THE LNM INSTITUTE OF INFORMATION TECHNOLOGY', textCenterX, 18.5, {
     align: 'center',
   });
-  doc.setFontSize(10);
+
+  doc.setFontSize(9.5);
   doc.setTextColor(248, 68, 100); // #F84464
-  doc.text(registerTitle.toUpperCase(), pageWidth / 2, 28, { align: 'center' });
+  doc.text(registerTitle.toUpperCase(), textCenterX, 25.5, { align: 'center' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(203, 213, 225);
+  doc.text('LNMIIT Central Lab Portal · Official Office Register', textCenterX, 31.2, {
+    align: 'center',
+  });
 
   // Lab Metadata Box
   doc.setDrawColor(203, 213, 225);
   doc.setFillColor(248, 250, 252);
-  doc.rect(14, 36, pageWidth - 28, 18, 'FD');
+  doc.rect(14, 37, pageWidth - 28, 18, 'FD');
 
   doc.setTextColor(31, 37, 51);
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'bold');
-  doc.text(`Lab Name: `, 18, 42);
+  doc.text(`Lab Name: `, 18, 43);
   doc.setFont('helvetica', 'normal');
-  doc.text(`${lab?.name || 'N/A'} (${lab?.department || 'LNMIIT'})`, 36, 42);
+  doc.text(`${lab?.name || 'N/A'} (${lab?.department || 'LNMIIT'})`, 36, 43);
 
   doc.setFont('helvetica', 'bold');
-  doc.text(`Location: `, 115, 42);
+  doc.text(`Location: `, 115, 43);
   doc.setFont('helvetica', 'normal');
-  doc.text(`${lab?.location || 'N/A'}`, 132, 42);
+  doc.text(`${lab?.location || 'N/A'}`, 132, 43);
 
   doc.setFont('helvetica', 'bold');
-  doc.text(`Lab In-Charge: `, 18, 49);
+  doc.text(`Lab In-Charge: `, 18, 50);
   doc.setFont('helvetica', 'normal');
   doc.text(
     `${lab?.ownerName || 'N/A'}${lab?.ownerPhone ? ` (${lab.ownerPhone})` : ''}`,
     43,
-    49
+    50
   );
 
   doc.setFont('helvetica', 'bold');
-  doc.text(`Generated: `, 115, 49);
+  doc.text(`Generated: `, 115, 50);
   doc.setFont('helvetica', 'normal');
-  doc.text(`${new Date().toLocaleString()}`, 134, 49);
+  doc.text(`${new Date().toLocaleString()}`, 134, 50);
 
-  return 58;
+  return 59;
 }
 
 function addIndexSection(doc, startY, indexTitle, indexRows) {
