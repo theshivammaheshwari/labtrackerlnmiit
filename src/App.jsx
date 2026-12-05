@@ -980,6 +980,25 @@ export default function App() {
     }
   };
 
+  const handleAddExtraUnits = async (addCount) => {
+    if (!canEdit || !selectedLab?.id) return;
+    const nextTotal = Math.min(180, totalPcs + addCount);
+    if (nextTotal === totalPcs) {
+      showToast('Maximum limit of 180 reached.');
+      return;
+    }
+    try {
+      await updateDoc(doc(db, 'labs', selectedLab.id), {
+        totalPcs: nextTotal,
+        updatedAt: new Date().toISOString(),
+      });
+      showToast(`Added ${nextTotal - totalPcs} extra ${unitLabel}(s) to tray!`);
+    } catch (err) {
+      console.error('Add extra units error:', err);
+      showToast('Could not add extra units.');
+    }
+  };
+
   const handleSaveAsset = (pcId, assetObj) => {
     if (!canEdit) return;
     const nextAssets = { ...assetsMap, [pcId]: assetObj };
@@ -2057,21 +2076,46 @@ export default function App() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-bold text-[#1F2533]">Unplaced PCs &amp; Fixtures Tray</h2>
+                    <h2 className="text-sm font-bold text-[#1F2533]">
+                      Unplaced {unitPlural} &amp; Fixtures Tray
+                    </h2>
                     <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-[#F5F5FA] text-slate-600 border border-slate-200">
                       {arranging ? unplacedIds.length : unplacedPcIds.length}
                     </span>
                   </div>
-                  {canEdit && arranging && picked !== null && placedSet.has(picked) && (
-                    <button
-                      type="button"
-                      onClick={() => placePC(picked, -1)}
-                      className="px-3 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-medium text-white flex items-center gap-1.5"
-                    >
-                      <Undo2 className="w-3.5 h-3.5" />
-                      Return {stationName(picked, labType)} to tray
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canEdit && arranging && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleAddExtraUnits(1)}
+                          className="px-3 py-1.5 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1 shadow-sm"
+                          title={`Add 1 extra ${unitLabel} to tray`}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Add Extra {unitLabel}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAddExtraUnits(5)}
+                          className="px-2.5 py-1.5 rounded-lg border border-[#F84464] text-[#F84464] hover:bg-[#FFF0F3] text-xs font-semibold flex items-center gap-1"
+                          title={`Add 5 extra ${unitPlural} to tray`}
+                        >
+                          <Plus className="w-3.5 h-3.5" />5 {unitPlural}
+                        </button>
+                      </>
+                    )}
+                    {canEdit && arranging && picked !== null && placedSet.has(picked) && (
+                      <button
+                        type="button"
+                        onClick={() => placePC(picked, -1)}
+                        className="px-3 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-medium text-white flex items-center gap-1.5"
+                      >
+                        <Undo2 className="w-3.5 h-3.5" />
+                        Return {stationName(picked, labType)} to tray
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {(arranging ? unplacedIds : unplacedPcIds).length === 0 ? (
