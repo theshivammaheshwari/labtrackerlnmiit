@@ -435,12 +435,24 @@ export const INVENTORY_CATEGORIES = [
   'Other',
 ];
 
+export const ITEM_TYPES = ['Non-Consumable', 'Consumable'];
+
+export function computeItemPricing(item) {
+  const qty = Number(item?.totalQty) || 0;
+  const unitPrice = Math.max(0, Number(item?.unitPrice) || 0);
+  const gstPercent = Math.max(0, Number(item?.gstPercent) || 0);
+  const baseTotal = qty * unitPrice;
+  const gstAmount = (baseTotal * gstPercent) / 100;
+  const grandTotal = baseTotal + gstAmount;
+  return { unitPrice, gstPercent, baseTotal, gstAmount, grandTotal };
+}
+
 export function buildInventoryTemplateCsv() {
   const lines = [
-    ['Name', 'Category', 'Total_Qty', 'Damaged_Qty', 'Location'],
-    ['ESP32 DevKit V1', 'Microcontrollers', '25', '1', 'Rack A · Box 1'],
-    ['Arduino Uno R3', 'Microcontrollers', '30', '0', 'Rack A · Box 2'],
-    ['HC-SR04 Ultrasonic Sensor', 'Sensors', '40', '2', 'Rack B · Box 4'],
+    ['Name', 'Item_Type', 'Category', 'Total_Qty', 'Damaged_Qty', 'Location', 'Purchase_Date', 'Bill_No', 'Vendor', 'Unit_Price', 'GST_Percent'],
+    ['ESP32 DevKit V1', 'Non-Consumable', 'Microcontrollers', '25', '1', 'Rack A · Box 1', '2026-10-15', 'INV-2026-101', 'Robu.in', '420', '18'],
+    ['Jumper Wires (M-M 40pcs)', 'Consumable', 'Cables & Tools', '50', '0', 'Rack B · Drawer 2', '2026-11-02', 'INV-2026-145', 'ElectronicsComp', '85', '18'],
+    ['HC-SR04 Ultrasonic Sensor', 'Non-Consumable', 'Sensors', '40', '2', 'Rack B · Box 4', '2026-11-10', 'INV-2026-160', 'Robu.in', '95', '18'],
   ];
   return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
 }
@@ -465,20 +477,35 @@ export function parseInventoryExcel(arrayBuffer) {
     }
     const name = mapped.name || mapped.component || mapped.item || mapped.itemname || '';
     if (!name) continue;
+    const rawType = (mapped.itemtype || mapped.type || '').toLowerCase();
+    const itemType = rawType.includes('consumable') && !rawType.includes('non')
+      ? 'Consumable'
+      : 'Non-Consumable';
     const rawCategory = mapped.category || 'Other';
     const category =
       INVENTORY_CATEGORIES.find((c) => c.toLowerCase() === rawCategory.toLowerCase()) || 'Other';
     const totalQty = Math.max(0, parseInt(mapped.totalqty || mapped.qty || mapped.quantity || '0', 10) || 0);
     const damagedQty = Math.max(0, parseInt(mapped.damagedqty || mapped.damaged || '0', 10) || 0);
     const location = mapped.location || mapped.rack || mapped.box || '';
+    const purchaseDate = mapped.purchasedate || mapped.date || '';
+    const billNo = mapped.billno || mapped.invoiceno || mapped.bill || mapped.invoice || '';
+    const vendor = mapped.vendor || mapped.supplier || '';
+    const unitPrice = Math.max(0, parseFloat(mapped.unitprice || mapped.price || mapped.rate || '0') || 0);
+    const gstPercent = Math.max(0, parseFloat(mapped.gstpercent || mapped.gst || mapped.tax || '0') || 0);
 
     items.push({
       id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       name,
+      itemType,
       category,
       totalQty,
       damagedQty: Math.min(damagedQty, totalQty),
       location,
+      purchaseDate,
+      billNo,
+      vendor,
+      unitPrice,
+      gstPercent,
       updatedAt: now,
     });
   }
@@ -496,21 +523,47 @@ export function buildInventoryStockCsv(inventory = [], issuedMap = {}) {
     return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
   };
   const lines = [
-    ['Component Name', 'Category', 'Rack / Location', 'Total Qty', 'Available Qty', 'Issued Qty', 'Damaged Qty', 'Last Updated'],
+    [
+      'Component Name',
+      'Item Type',
+      'Category',
+      'Rack / Location',
+      'Purchase Date',
+      'Bill / Invoice No',
+      'Vendor',
+      'Total Qty',
+      'Available Qty',
+      'Issued Qty',
+      'Damaged Qty',
+      'Unit Price (INR)',
+      'GST (%)',
+      'GST Amount (INR)',
+      'Total Value Incl. GST (INR)',
+      'Last Updated',
+    ],
   ];
   for (const item of inventory) {
     const total = Number(item.totalQty) || 0;
     const damaged = Number(item.damagedQty) || 0;
     const issued = issuedMap[item.id] || 0;
     const avail = Math.max(0, total - damaged - issued);
+    const { unitPrice, gstPercent, gstAmount, grandTotal } = computeItemPricing(item);
     lines.push([
       item.name || '',
+      item.itemType || 'Non-Consumable',
       item.category || '',
       item.location || '',
+      item.purchaseDate || '',
+      item.billNo || '',
+      item.vendor || '',
       total,
       avail,
       issued,
       damaged,
+      unitPrice.toFixed(2),
+      gstPercent,
+      gstAmount.toFixed(2),
+      grandTotal.toFixed(2),
       item.updatedAt ? new Date(item.updatedAt).toLocaleString() : '',
     ]);
   }
@@ -694,20 +747,46 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
       issuedMap[loan.itemId] = (issuedMap[loan.itemId] || 0) + (Number(loan.qty) || 1);
     }
   }
-  const stockRows = [['Component Name', 'Category', 'Rack / Location', 'Total Qty', 'Available Qty', 'Issued Qty', 'Damaged Qty', 'Last Updated']];
+  const stockRows = [
+    [
+      'Component Name',
+      'Item Type',
+      'Category',
+      'Rack / Location',
+      'Purchase Date',
+      'Bill / Invoice No',
+      'Vendor',
+      'Total Qty',
+      'Available Qty',
+      'Issued Qty',
+      'Damaged Qty',
+      'Unit Price (INR)',
+      'GST (%)',
+      'Total Incl. GST (INR)',
+      'Last Updated',
+    ],
+  ];
   for (const item of inventory) {
     const total = Number(item.totalQty) || 0;
     const damaged = Number(item.damagedQty) || 0;
     const issued = issuedMap[item.id] || 0;
     const avail = Math.max(0, total - damaged - issued);
+    const { unitPrice, gstPercent, grandTotal } = computeItemPricing(item);
     stockRows.push([
       item.name || '',
+      item.itemType || 'Non-Consumable',
       item.category || '',
       item.location || '',
+      item.purchaseDate || '',
+      item.billNo || '',
+      item.vendor || '',
       total,
       avail,
       issued,
       damaged,
+      unitPrice.toFixed(2),
+      gstPercent,
+      grandTotal.toFixed(2),
       item.updatedAt ? new Date(item.updatedAt).toLocaleString() : '',
     ]);
   }

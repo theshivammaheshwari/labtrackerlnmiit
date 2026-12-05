@@ -23,9 +23,11 @@ import {
 } from 'lucide-react';
 import {
   INVENTORY_CATEGORIES,
+  ITEM_TYPES,
   buildInventoryLoansCsv,
   buildInventoryStockCsv,
   buildInventoryTemplateCsv,
+  computeItemPricing,
   downloadFile,
   parseInventoryExcel,
 } from '../utils/tracker';
@@ -53,6 +55,7 @@ export default function InventoryPanel({
 }) {
   const [subTab, setSubTab] = useState('stock'); // 'stock' | 'loans'
   const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState(''); // '' | 'Consumable' | 'Non-Consumable'
   const [categoryFilter, setCategoryFilter] = useState('');
   const [itemModal, setItemModal] = useState({ open: false, item: null });
   const [issueModal, setIssueModal] = useState({ open: false, item: null });
@@ -64,10 +67,16 @@ export default function InventoryPanel({
 
   // Item form state
   const [formName, setFormName] = useState('');
+  const [formType, setFormType] = useState('Non-Consumable');
   const [formCat, setFormCat] = useState(INVENTORY_CATEGORIES[0]);
   const [formTotal, setFormTotal] = useState(1);
   const [formDamaged, setFormDamaged] = useState(0);
   const [formLocation, setFormLocation] = useState('');
+  const [formPurchaseDate, setFormPurchaseDate] = useState('');
+  const [formBillNo, setFormBillNo] = useState('');
+  const [formVendor, setFormVendor] = useState('');
+  const [formUnitPrice, setFormUnitPrice] = useState('');
+  const [formGstPercent, setFormGstPercent] = useState('18');
 
   // Issue form state
   const [borrowerName, setBorrowerName] = useState('');
@@ -110,15 +119,18 @@ export default function InventoryPanel({
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return inventory.filter((item) => {
+      if (typeFilter && (item.itemType || 'Non-Consumable') !== typeFilter) return false;
       if (categoryFilter && item.category !== categoryFilter) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
         (item.category || '').toLowerCase().includes(q) ||
-        (item.location || '').toLowerCase().includes(q)
+        (item.location || '').toLowerCase().includes(q) ||
+        (item.billNo || '').toLowerCase().includes(q) ||
+        (item.vendor || '').toLowerCase().includes(q)
       );
     });
-  }, [inventory, search, categoryFilter]);
+  }, [inventory, search, typeFilter, categoryFilter]);
 
   const filteredLoans = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -135,19 +147,31 @@ export default function InventoryPanel({
 
   const openAddItem = () => {
     setFormName('');
+    setFormType('Non-Consumable');
     setFormCat(INVENTORY_CATEGORIES[0]);
     setFormTotal(10);
     setFormDamaged(0);
     setFormLocation('');
+    setFormPurchaseDate(new Date().toISOString().slice(0, 10));
+    setFormBillNo('');
+    setFormVendor('');
+    setFormUnitPrice('');
+    setFormGstPercent('18');
     setItemModal({ open: true, item: null });
   };
 
   const openEditItem = (item) => {
     setFormName(item.name || '');
+    setFormType(item.itemType || 'Non-Consumable');
     setFormCat(item.category || INVENTORY_CATEGORIES[0]);
     setFormTotal(item.totalQty ?? 0);
     setFormDamaged(item.damagedQty ?? 0);
     setFormLocation(item.location || '');
+    setFormPurchaseDate(item.purchaseDate || '');
+    setFormBillNo(item.billNo || '');
+    setFormVendor(item.vendor || '');
+    setFormUnitPrice(item.unitPrice ?? '');
+    setFormGstPercent(item.gstPercent ?? '18');
     setItemModal({ open: true, item });
   };
 
@@ -156,33 +180,35 @@ export default function InventoryPanel({
     if (!canEdit || !formName.trim()) return;
     const total = Math.max(0, Number(formTotal) || 0);
     const damaged = Math.min(total, Math.max(0, Number(formDamaged) || 0));
+    const unitPrice = Math.max(0, parseFloat(formUnitPrice) || 0);
+    const gstPercent = Math.max(0, parseFloat(formGstPercent) || 0);
     const now = new Date().toISOString();
+
+    const payload = {
+      name: formName.trim(),
+      itemType: formType,
+      category: formCat,
+      totalQty: total,
+      damagedQty: damaged,
+      location: formLocation.trim(),
+      purchaseDate: formPurchaseDate || '',
+      billNo: formBillNo.trim(),
+      vendor: formVendor.trim(),
+      unitPrice,
+      gstPercent,
+      updatedAt: now,
+    };
 
     let nextInventory;
     if (itemModal.item) {
       nextInventory = inventory.map((it) =>
-        it.id === itemModal.item.id
-          ? {
-              ...it,
-              name: formName.trim(),
-              category: formCat,
-              totalQty: total,
-              damagedQty: damaged,
-              location: formLocation.trim(),
-              updatedAt: now,
-            }
-          : it
+        it.id === itemModal.item.id ? { ...it, ...payload } : it
       );
     } else {
       nextInventory = [
         {
           id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          name: formName.trim(),
-          category: formCat,
-          totalQty: total,
-          damagedQty: damaged,
-          location: formLocation.trim(),
-          updatedAt: now,
+          ...payload,
         },
         ...inventory,
       ];
@@ -624,15 +650,28 @@ export default function InventoryPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap);
-                    if (!ok) onToast('No components in stock yet.');
-                    else onToast('Official Stock Register (PDF) downloaded!');
+                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'Consumable');
+                    if (!ok) onToast('No Consumable items in stock yet.');
+                    else onToast('Consumable Stock Register (PDF) downloaded!');
                   }}
                   className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
-                  title="Download Official Stock Register (PDF) with Index & Signatures"
+                  title="Download Official Consumable Stock Register (PDF)"
                 >
                   <Download className="w-3.5 h-3.5 text-[#F84464]" />
-                  Stock PDF
+                  Consumable PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'Non-Consumable');
+                    if (!ok) onToast('No Non-Consumable items in stock yet.');
+                    else onToast('Non-Consumable Stock Register (PDF) downloaded!');
+                  }}
+                  className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
+                  title="Download Official Non-Consumable Stock Register (PDF)"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#F84464]" />
+                  Non-Consumable PDF
                 </button>
                 <button
                   type="button"
@@ -675,32 +714,53 @@ export default function InventoryPanel({
         </div>
 
         {subTab === 'stock' && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => setCategoryFilter('')}
-              className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
-                categoryFilter === ''
-                  ? 'bg-[#333545] text-white border-[#333545]'
-                  : 'bg-[#F5F5FA] text-slate-600 border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              All Categories
-            </button>
-            {INVENTORY_CATEGORIES.map((cat) => (
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                Type:
+              </span>
+              {['', ...ITEM_TYPES].map((t) => (
+                <button
+                  key={t || 'all'}
+                  type="button"
+                  onClick={() => setTypeFilter(t)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                    typeFilter === t
+                      ? 'bg-[#333545] text-white border-[#333545]'
+                      : 'bg-[#F5F5FA] text-slate-600 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {t || 'All Types'}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
-                key={cat}
                 type="button"
-                onClick={() => setCategoryFilter(categoryFilter === cat ? '' : cat)}
+                onClick={() => setCategoryFilter('')}
                 className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
-                  categoryFilter === cat
-                    ? 'bg-[#F84464] text-white border-[#F84464]'
+                  categoryFilter === ''
+                    ? 'bg-[#333545] text-white border-[#333545]'
                     : 'bg-[#F5F5FA] text-slate-600 border-slate-200 hover:border-slate-300'
                 }`}
               >
-                {cat}
+                All Categories
               </button>
-            ))}
+              {INVENTORY_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(categoryFilter === cat ? '' : cat)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
+                    categoryFilter === cat
+                      ? 'bg-[#F84464] text-white border-[#F84464]'
+                      : 'bg-[#F5F5FA] text-slate-600 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -727,12 +787,15 @@ export default function InventoryPanel({
                   <tr className="bg-[#333545] text-white text-[11px] uppercase tracking-wider">
                     <th className="py-2.5 px-3 border-r border-white/10 text-center w-10">#</th>
                     <th className="py-2.5 px-3 border-r border-white/10">Component Name</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Type</th>
                     <th className="py-2.5 px-3 border-r border-white/10">Category</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Purchase &amp; Bill</th>
                     <th className="py-2.5 px-3 border-r border-white/10">Rack / Location</th>
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Total</th>
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Available</th>
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Issued</th>
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Damaged</th>
+                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Total (Incl. GST)</th>
                     {(canEdit || user) && <th className="py-2.5 px-3 text-center">Actions</th>}
                   </tr>
                 </thead>
@@ -742,6 +805,8 @@ export default function InventoryPanel({
                     const damaged = Number(item.damagedQty) || 0;
                     const total = Number(item.totalQty) || 0;
                     const avail = Math.max(0, total - damaged - issued);
+                    const { unitPrice, gstPercent, grandTotal } = computeItemPricing(item);
+                    const iType = item.itemType || 'Non-Consumable';
 
                     return (
                       <tr
@@ -757,9 +822,28 @@ export default function InventoryPanel({
                           {item.name}
                         </td>
                         <td className="py-2.5 px-3 border-r border-slate-200">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+                              iType === 'Consumable'
+                                ? 'bg-amber-50 text-amber-700 border-amber-300'
+                                : 'bg-sky-50 text-sky-700 border-sky-300'
+                            }`}
+                          >
+                            {iType}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 border-r border-slate-200">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F5F5FA] text-slate-700 border border-slate-200 whitespace-nowrap">
                             {item.category}
                           </span>
+                        </td>
+                        <td className="py-2.5 px-3 border-r border-slate-200 text-[11px] text-slate-600 whitespace-nowrap">
+                          <div>{item.purchaseDate || '—'}</div>
+                          {(item.billNo || item.vendor) && (
+                            <div className="text-[10px] text-slate-400">
+                              {[item.billNo, item.vendor].filter(Boolean).join(' · ')}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
                           {canEdit && editingLocId === item.id ? (
@@ -853,6 +937,18 @@ export default function InventoryPanel({
                             </div>
                           ) : (
                             damaged
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono whitespace-nowrap">
+                          {grandTotal > 0 ? (
+                            <div>
+                              <div className="font-bold text-[#1F2533]">₹{grandTotal.toFixed(0)}</div>
+                              <div className="text-[10px] text-slate-400">
+                                ₹{unitPrice} + {gstPercent}% GST
+                              </div>
+                            </div>
+                          ) : (
+                            '—'
                           )}
                         </td>
                         {(canEdit || user) && (
@@ -1217,7 +1313,7 @@ export default function InventoryPanel({
               </button>
             </div>
 
-            <form onSubmit={handleSaveItem} className="p-6 space-y-4">
+            <form onSubmit={handleSaveItem} className="p-6 space-y-3.5 max-h-[78vh] overflow-y-auto">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                   Component Name *
@@ -1232,24 +1328,42 @@ export default function InventoryPanel({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Category
-                </label>
-                <select
-                  value={formCat}
-                  onChange={(e) => setFormCat(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
-                >
-                  {INVENTORY_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Register Type *
+                  </label>
+                  <select
+                    value={formType}
+                    onChange={(e) => setFormType(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-semibold text-[#1F2533]"
+                  >
+                    {ITEM_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={formCat}
+                    onChange={(e) => setFormCat(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                  >
+                    {INVENTORY_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                     Total Qty *
@@ -1275,20 +1389,107 @@ export default function InventoryPanel({
                     className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Rack / Box
+                  </label>
+                  <input
+                    type="text"
+                    value={formLocation}
+                    onChange={(e) => setFormLocation(e.target.value)}
+                    placeholder="Rack A"
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Purchase Date
+                  </label>
+                  <input
+                    type="date"
+                    value={formPurchaseDate}
+                    onChange={(e) => setFormPurchaseDate(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Bill / Invoice No
+                  </label>
+                  <input
+                    type="text"
+                    value={formBillNo}
+                    onChange={(e) => setFormBillNo(e.target.value)}
+                    placeholder="e.g. INV-2026-101"
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Rack / Box Location
+                  Vendor / Supplier
                 </label>
                 <input
                   type="text"
-                  value={formLocation}
-                  onChange={(e) => setFormLocation(e.target.value)}
-                  placeholder="e.g. Rack A · Box 2"
+                  value={formVendor}
+                  onChange={(e) => setFormVendor(e.target.value)}
+                  placeholder="e.g. Robu.in / Local Store"
                   className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
                 />
               </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Unit Price (₹ Excl. GST)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={formUnitPrice}
+                    onChange={(e) => setFormUnitPrice(e.target.value)}
+                    placeholder="e.g. 420"
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    GST (%)
+                  </label>
+                  <select
+                    value={formGstPercent}
+                    onChange={(e) => setFormGstPercent(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  >
+                    {['0', '5', '12', '18', '28'].map((g) => (
+                      <option key={g} value={g}>
+                        {g}% GST
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {(parseFloat(formUnitPrice) || 0) > 0 && (
+                <div className="rounded-lg bg-emerald-50 border border-[#1EA83C]/30 px-3.5 py-2 text-xs flex items-center justify-between">
+                  <span className="text-slate-600">
+                    Total Incl. GST ({formGstPercent}%):
+                  </span>
+                  <strong className="font-mono text-[#1EA83C] text-sm">
+                    ₹
+                    {(
+                      (Number(formTotal) || 0) *
+                      (parseFloat(formUnitPrice) || 0) *
+                      (1 + (parseFloat(formGstPercent) || 0) / 100)
+                    ).toFixed(2)}
+                  </strong>
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button

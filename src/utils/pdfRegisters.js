@@ -5,6 +5,7 @@ import {
   FIXTURE_IDS,
   LAB_TYPES,
   STATUS_LABELS,
+  computeItemPricing,
   stationName,
 } from './tracker';
 
@@ -115,55 +116,72 @@ function finalizeRegisterPdf(doc, lab, filename) {
   doc.save(filename);
 }
 
-export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}) {
-  if (!inventory.length) return false;
+export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, filterType = 'all') {
+  const filtered =
+    filterType === 'all'
+      ? inventory
+      : inventory.filter((item) => (item.itemType || 'Non-Consumable') === filterType);
+  if (!filtered.length) return false;
+
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  let y = addOfficialHeader(doc, 'Stock Register (IoT & Lab Inventory)', lab);
+  const titleMap = {
+    Consumable: 'Consumable Stock Register',
+    'Non-Consumable': 'Non-Consumable Stock & Asset Register',
+    all: 'Complete Stock Register (Consumable & Non-Consumable)',
+  };
+  let y = addOfficialHeader(doc, titleMap[filterType] || titleMap.all, lab);
 
   // Group by category for proper Index
-  const sorted = [...inventory].sort((a, b) =>
+  const sorted = [...filtered].sort((a, b) =>
     (a.category || '').localeCompare(b.category || '') || (a.name || '').localeCompare(b.name || '')
   );
 
   const catSummary = {};
+  let grandTotalAll = 0;
   sorted.forEach((item, idx) => {
     const cat = item.category || 'Other';
+    const { grandTotal } = computeItemPricing(item);
+    grandTotalAll += grandTotal;
     if (!catSummary[cat]) {
-      catSummary[cat] = { count: 0, start: idx + 1, end: idx + 1 };
+      catSummary[cat] = { count: 0, start: idx + 1, end: idx + 1, value: 0 };
     }
     catSummary[cat].count += 1;
+    catSummary[cat].value += grandTotal;
     catSummary[cat].end = idx + 1;
   });
 
   const indexRows = Object.entries(catSummary).map(([cat, info], i) => [
     i + 1,
     cat,
-    `${info.count} item(s)`,
+    `${info.count} item(s) · Rs. ${info.value.toFixed(2)}`,
     `S.No. ${info.start} – ${info.end}`,
   ]);
 
-  y = addIndexSection(doc, y, 'INDEX (Category-Wise Stock Summary)', indexRows);
+  y = addIndexSection(doc, y, 'INDEX (Category-Wise Summary & Valuation Incl. GST)', indexRows);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(31, 37, 51);
-  doc.text('STOCK REGISTER ENTRIES', 14, y);
+  doc.text(`STOCK REGISTER ENTRIES (Grand Total Value Incl. GST: Rs. ${grandTotalAll.toFixed(2)})`, 14, y);
 
   const rows = sorted.map((item, idx) => {
     const total = Number(item.totalQty) || 0;
     const damaged = Number(item.damagedQty) || 0;
     const issued = issuedMap[item.id] || 0;
     const avail = Math.max(0, total - damaged - issued);
+    const { unitPrice, gstPercent, grandTotal } = computeItemPricing(item);
     return [
       idx + 1,
-      item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '—',
+      item.purchaseDate || (item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '—'),
+      item.billNo || '—',
       item.name || '',
-      item.category || '',
-      item.location || '—',
+      item.itemType || 'Non-Consumable',
+      item.vendor || '—',
       total,
-      issued,
-      damaged,
       avail,
+      unitPrice > 0 ? `Rs.${unitPrice.toFixed(0)}` : '—',
+      gstPercent > 0 ? `${gstPercent}%` : '0%',
+      grandTotal > 0 ? `Rs.${grandTotal.toFixed(2)}` : '—',
       '',
     ];
   });
@@ -171,26 +189,33 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}) {
   autoTable(doc, {
     startY: y + 3,
     head: [
-      ['S.No.', 'Date', 'Component / Item Name', 'Category', 'Rack / Location', 'Total', 'Issued', 'Damaged', 'Balance', 'Sign / Remarks'],
+      ['S.No.', 'Purchase Date', 'Bill No', 'Component / Item', 'Type', 'Vendor', 'Qty', 'Bal.', 'Unit Price', 'GST', 'Total (Incl. GST)', 'Sign'],
     ],
     body: rows,
     theme: 'grid',
-    styles: { fontSize: 8, cellPadding: 2.2, textColor: [31, 37, 51] },
+    styles: { fontSize: 7.2, cellPadding: 1.8, textColor: [31, 37, 51] },
     headStyles: { fillColor: [51, 53, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [245, 245, 250] },
     columnStyles: {
-      0: { halign: 'center', cellWidth: 12 },
-      5: { halign: 'right', cellWidth: 14 },
-      6: { halign: 'right', cellWidth: 14 },
-      7: { halign: 'right', cellWidth: 16 },
-      8: { halign: 'right', cellWidth: 16, fontStyle: 'bold' },
-      9: { cellWidth: 32 },
+      0: { halign: 'center', cellWidth: 10 },
+      6: { halign: 'right', cellWidth: 11 },
+      7: { halign: 'right', cellWidth: 11, fontStyle: 'bold' },
+      8: { halign: 'right', cellWidth: 18 },
+      9: { halign: 'right', cellWidth: 11 },
+      10: { halign: 'right', cellWidth: 24, fontStyle: 'bold' },
+      11: { cellWidth: 18 },
     },
     margin: { left: 14, right: 14, bottom: 22 },
   });
 
   const safeName = (lab?.name || 'lab').replace(/\s+/g, '-').toLowerCase();
-  finalizeRegisterPdf(doc, lab, `${safeName}-stock-register.pdf`);
+  const suffix =
+    filterType === 'Consumable'
+      ? 'consumable-register.pdf'
+      : filterType === 'Non-Consumable'
+      ? 'non-consumable-register.pdf'
+      : 'stock-register.pdf';
+  finalizeRegisterPdf(doc, lab, `${safeName}-${suffix}`);
   return true;
 }
 
