@@ -1012,10 +1012,12 @@ export default function App() {
     if (!file || !canEdit) return;
     try {
       const buf = await file.arrayBuffer();
-      const { assets: parsed, count } = parseAssetExcel(buf, totalPcs);
+      const { assets: parsed, count } = parseAssetExcel(buf, totalPcs, labType, assetsMap);
       const nextAssets = { ...assetsMap, ...parsed };
       await persistLabData(records, layout, historyMap, nextAssets);
-      showToast(`Imported PC Configuration for ${count} PC(s)!`);
+      showToast(
+        `Imported ${labType === 'ece' ? 'Bench Equipment' : 'PC Configuration'} for ${count} ${unitLabel}(s)!`
+      );
     } catch (err) {
       console.error('Asset Excel upload error:', err);
       showToast(err?.message || 'Could not parse Excel file.');
@@ -1554,9 +1556,11 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           downloadFile(
-                            'pc-assets-template.csv',
+                            labType === 'ece'
+                              ? 'ece-bench-equipment-template.csv'
+                              : 'pc-assets-template.csv',
                             'text/csv;charset=utf-8',
-                            buildAssetTemplateCsv(totalPcs)
+                            buildAssetTemplateCsv(totalPcs, labType)
                           );
                           showToast('Sample Asset Excel/CSV template downloaded.');
                         }}

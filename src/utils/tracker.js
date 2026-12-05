@@ -333,7 +333,32 @@ export function buildReservedLogCsv(reservedHistoryMap = {}, totalPcs = DEFAULT_
   return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
 }
 
-export function buildAssetTemplateCsv(totalPcs = DEFAULT_TOTAL_PCS) {
+export function buildAssetTemplateCsv(totalPcs = DEFAULT_TOTAL_PCS, labType = 'computer') {
+  if (labType === 'ece') {
+    const lines = [
+      [
+        'Bench',
+        'Instrument_Code',
+        'Instrument_Name',
+        'Qty',
+        'Status',
+        'Asset_No',
+        'Serial_No',
+        'Model_Make',
+        'Bench_Asset_Code',
+        'Next_Calibration_Due',
+        'SOP_URL',
+      ],
+      ['Bench 01', 'KPS', 'Klystron Power Supply', '1', 'OK', 'LNMIIT-ECE-B01-KPS', 'SN-KPS-001', 'Scientech ST4261', 'LNMIIT-ECE-B01', '2027-06-30', ''],
+      ['Bench 01', 'GPS', 'Gunn Power Supply', '1', 'OK', 'LNMIIT-ECE-B01-GPS', 'SN-GPS-001', 'Scientech ST4262', 'LNMIIT-ECE-B01', '2027-06-30', ''],
+      ['Bench 01', 'SS', 'Slotted Section', '1', 'OK', 'LNMIIT-ECE-B01-SS', 'SN-SS-001', 'X-Band Waveguide', 'LNMIIT-ECE-B01', '2027-06-30', ''],
+      ['Bench 01', 'VSWR', 'Voltage Standing Wave Ratio', '1', 'OK', 'LNMIIT-ECE-B01-VSWR', 'SN-VSWR-001', 'Scientech VSWR-10', 'LNMIIT-ECE-B01', '2027-06-30', ''],
+      ['Bench 01', 'DFM', 'Digital Frequency Meter', '1', 'OK', 'LNMIIT-ECE-B01-DFM', 'SN-DFM-001', 'X-Band DFM', 'LNMIIT-ECE-B01', '2027-06-30', ''],
+      ['Bench 01', 'CRO', 'Cathode Ray Oscilloscope', '1', 'OK', 'LNMIIT-ECE-B01-CRO', 'SN-CRO-001', 'Tektronix TBS1052B', 'LNMIIT-ECE-B01', '2027-06-30', ''],
+      ['Bench 01', 'VNA', 'Vector Network Analyzer', '2', 'OK', 'LNMIIT-ECE-B01-VNA1, VNA2', 'SN-VNA-001, 002', 'Keysight E5061B', 'LNMIIT-ECE-B01', '2027-06-30', ''],
+    ];
+    return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
+  }
   const lines = [
     ['PC', 'IP_Address', 'OS', 'Asset_Code', 'CPU_Model', 'CPU_Serial_No', 'TFT_Model', 'TFT_Serial_No'],
     ['PC 01', '172.16.1.101', 'Dual Boot (Windows / Ubuntu)', 'LNMIIT-CSE-001', 'HP ProDesk 400 G7', 'CPU-SN-12345', 'HP P22v G4', 'TFT-SN-67890'],
@@ -417,7 +442,12 @@ export function buildAssetsExportCsv(assetsMap = {}, totalPcs = DEFAULT_TOTAL_PC
   return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
 }
 
-export function parseAssetExcel(arrayBuffer, totalPcs = DEFAULT_TOTAL_PCS) {
+export function parseAssetExcel(
+  arrayBuffer,
+  totalPcs = DEFAULT_TOTAL_PCS,
+  labType = 'computer',
+  existingAssets = {}
+) {
   const wb = XLSX.read(arrayBuffer, { type: 'array' });
   const firstSheet = wb.Sheets[wb.SheetNames[0]];
   if (!firstSheet) throw new Error('Empty workbook');
@@ -429,6 +459,59 @@ export function parseAssetExcel(arrayBuffer, totalPcs = DEFAULT_TOTAL_PCS) {
   const normalizeKey = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
   const nextAssets = {};
   let matchedCount = 0;
+
+  if (labType === 'ece') {
+    const matchedBenches = new Set();
+    for (const row of rows) {
+      const mapped = {};
+      for (const [k, v] of Object.entries(row)) {
+        mapped[normalizeKey(k)] = String(v ?? '').trim();
+      }
+      const rawBench = mapped.bench || mapped.benchno || mapped.pc || mapped.id || '';
+      const benchMatch = rawBench.match(/\d+/);
+      if (!benchMatch) continue;
+      const benchId = Number(benchMatch[0]);
+      if (!Number.isInteger(benchId) || benchId < 1 || benchId > totalPcs) continue;
+
+      const rawCode = (mapped.instrumentcode || mapped.code || '').toUpperCase();
+      const rawName = (mapped.instrumentname || mapped.instrument || '').toLowerCase();
+      const eq =
+        ECE_BENCH_EQUIPMENT.find((e) => e.code === rawCode) ||
+        ECE_BENCH_EQUIPMENT.find((e) => e.name.toLowerCase() === rawName);
+      if (!eq) continue;
+
+      if (!nextAssets[benchId]) {
+        const prev = existingAssets[benchId] || {};
+        nextAssets[benchId] = {
+          ...prev,
+          benchItems: {
+            ...defaultBenchEquipment(),
+            ...(prev.benchItems || {}),
+          },
+        };
+      }
+
+      const qtyVal = mapped.qty !== '' ? Math.max(0, Number(mapped.qty) || 0) : eq.defaultQty;
+      const statusVal = (mapped.status || '').toLowerCase() === 'faulty' ? 'faulty' : 'ok';
+      nextAssets[benchId].benchItems[eq.code] = {
+        qty: qtyVal,
+        status: statusVal,
+        assetNo: mapped.assetno || mapped.assetcode || mapped.asset || '',
+        serialNo: mapped.serialno || mapped.serialnumber || mapped.sn || '',
+        model: mapped.modelmake || mapped.model || mapped.make || '',
+      };
+
+      if (mapped.benchassetcode) nextAssets[benchId].assetCode = mapped.benchassetcode;
+      if (mapped.nextcalibrationdue) nextAssets[benchId].nextCalibrationDate = mapped.nextcalibrationdue;
+      if (mapped.sopurl) nextAssets[benchId].sopUrl = mapped.sopurl;
+      matchedBenches.add(benchId);
+    }
+
+    if (matchedBenches.size === 0) {
+      throw new Error('No valid ECE Bench rows found (need Bench & Instrument_Code columns)');
+    }
+    return { assets: nextAssets, count: matchedBenches.size };
+  }
 
   for (const row of rows) {
     const mapped = {};
