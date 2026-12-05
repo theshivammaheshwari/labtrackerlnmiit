@@ -632,7 +632,7 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
     counts[st] = (counts[st] || 0) + 1;
   }
   const summaryRows = [
-    ['LNMIIT LABS TRACKER - COMPLETE REPORT'],
+    ['LNMIIT Central Lab Portal - COMPLETE REPORT'],
     ['Generated On', new Date().toLocaleString()],
     ['Lab Name', lab?.name || ''],
     ['Department', lab?.department || ''],

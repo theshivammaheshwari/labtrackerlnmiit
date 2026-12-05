@@ -106,7 +106,7 @@ function finalizeRegisterPdf(doc, lab, filename) {
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `LNMIIT LABS TRACKER · Official Office Register · Page ${i} of ${pageCount}`,
+      `LNMIIT Central Lab Portal · Official Office Register · Page ${i} of ${pageCount}`,
       pageWidth / 2,
       pageHeight - 8,
       { align: 'center' }

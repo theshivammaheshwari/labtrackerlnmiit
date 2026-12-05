@@ -1064,7 +1064,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-base sm:text-lg font-bold tracking-tight text-white">
-                LNMIIT LABS TRACKER
+                LNMIIT Central Lab Portal
               </h1>
               <p className="text-[11px] text-slate-300">
                 Public Lab Status · @lnmiit.ac.in Staff Management
