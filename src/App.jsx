@@ -28,6 +28,7 @@ import {
   Tv,
   Shield,
   User,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   auth,
@@ -79,6 +80,7 @@ import PrivateNotesModal from './components/PrivateNotesModal';
 import InventoryPanel from './components/InventoryPanel';
 import AdminPanelModal, { DEFAULT_ALLOWED_EMAILS } from './components/AdminPanelModal';
 import UserProfileModal from './components/UserProfileModal';
+import IssueReportsModal from './components/IssueReportsModal';
 
 const ALLOWED_DOMAIN = '@lnmiit.ac.in';
 const SELECTED_LAB_KEY = 'lab-tracker-selected-lab';
@@ -178,6 +180,8 @@ export default function App() {
   const [privateNotes, setPrivateNotes] = useState([]);
   const [notesModalOpen, setNotesModalOpen] = useState(false);
   const [labRequests, setLabRequests] = useState([]);
+  const [issueReports, setIssueReports] = useState([]);
+  const [reportsModalOpen, setReportsModalOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
   const [userProfileOpen, setUserProfileOpen] = useState(false);
   const [allowedEmails, setAllowedEmails] = useState(DEFAULT_ALLOWED_EMAILS);
@@ -359,6 +363,27 @@ export default function App() {
     );
     return () => unsub();
   }, [user, selectedLab?.id, canEdit]);
+
+  // Listen to PC/Bench Issue Reports for the lab owner
+  useEffect(() => {
+    if (!canEdit || !selectedLab?.id) {
+      setIssueReports([]);
+      setReportsModalOpen(false);
+      return;
+    }
+    const repRef = collection(db, 'labs', selectedLab.id, 'issueReports');
+    const q = query(repRef, orderBy('createdAt', 'desc'));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setIssueReports(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      },
+      (err) => {
+        console.error('Issue reports listener error:', err);
+      }
+    );
+    return () => unsub();
+  }, [canEdit, selectedLab?.id]);
 
   // Private In-Charge Notes (ONLY fetched when user is the lab owner)
   useEffect(() => {
@@ -858,6 +883,98 @@ export default function App() {
     persistLabData(next, layout, nextHistory, assetsMap, nextReservedHistory);
     setEditingPcId(null);
     showToast(`${stationName(pcId, labType)} updated.`);
+  };
+
+  const handleReportIssue = async (pcId, { issues, notes }) => {
+    if (!user || !selectedLab?.id) return;
+    try {
+      await addDoc(collection(db, 'labs', selectedLab.id, 'issueReports'), {
+        pcId,
+        issues,
+        notes,
+        reporterUid: user.uid,
+        reporterName: userProfile?.name || user.displayName || user.email,
+        reporterRollNo: userProfile?.rollNo || '',
+        reporterEmail: user.email || '',
+        reporterPhone: userProfile?.phone || '',
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      });
+      setEditingPcId(null);
+      showToast(`Issue reported on ${stationName(pcId, labType)}!`);
+    } catch (err) {
+      console.error('Report issue error:', err);
+      showToast('Could not submit report. Check Firestore rules.');
+    }
+  };
+
+  const handleApproveIssueReport = async (rep) => {
+    if (!canEdit || !selectedLab?.id) return;
+    const now = new Date().toISOString();
+    const pcId = rep.pcId;
+    const prevEntry = records[pcId];
+    const mergedIssues = Array.from(
+      new Set([...(prevEntry?.issues || []), ...(rep.issues || [])])
+    );
+    const mergedNotes = [
+      prevEntry?.notes,
+      `[Reported by ${rep.reporterName}${rep.reporterRollNo ? ` (${rep.reporterRollNo})` : ''}] ${rep.notes || ''}`.trim(),
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const nextRecords = {
+      ...records,
+      [pcId]: {
+        status: 'open',
+        issues: mergedIssues,
+        notes: mergedNotes,
+        updated: now,
+      },
+    };
+    const prevLogs = Array.isArray(historyMap[pcId]) ? historyMap[pcId] : [];
+    const ownerPerson = selectedLab.ownerName || user?.displayName || 'Lab In-Charge';
+    const ownerDept = selectedLab.department || '';
+    const nextHistory = {
+      ...historyMap,
+      [pcId]: [
+        {
+          status: 'open',
+          issues: rep.issues || [],
+          notes: `Approved report from ${rep.reporterName}: ${rep.notes || ''}`.trim(),
+          timestamp: now,
+          personName: ownerPerson,
+          department: ownerDept,
+          by: ownerDept ? `${ownerPerson} (${ownerDept})` : ownerPerson,
+        },
+        ...prevLogs,
+      ].slice(0, 50),
+    };
+
+    try {
+      await persistLabData(nextRecords, layout, nextHistory, assetsMap, reservedHistoryMap);
+      await updateDoc(doc(db, 'labs', selectedLab.id, 'issueReports', rep.id), {
+        status: 'approved',
+        resolvedAt: now,
+      });
+      showToast(`${stationName(pcId, labType)} marked Open Issue.`);
+    } catch (err) {
+      console.error('Approve issue report error:', err);
+      showToast('Could not approve report.');
+    }
+  };
+
+  const handleDismissIssueReport = async (rep) => {
+    if (!canEdit || !selectedLab?.id) return;
+    try {
+      await updateDoc(doc(db, 'labs', selectedLab.id, 'issueReports', rep.id), {
+        status: 'dismissed',
+        resolvedAt: new Date().toISOString(),
+      });
+      showToast('Issue report dismissed.');
+    } catch (err) {
+      console.error('Dismiss issue report error:', err);
+    }
   };
 
   const handleSaveAsset = (pcId, assetObj) => {
@@ -1385,6 +1502,20 @@ export default function App() {
                   </button>
                   {canEdit && (
                     <>
+                      <button
+                        type="button"
+                        onClick={() => setReportsModalOpen(true)}
+                        className="px-3 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
+                        title="View Student / Faculty Reported Issues"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Issue Reports</span>
+                        {issueReports.filter((r) => r.status === 'pending').length > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-[10px] font-mono leading-none">
+                            {issueReports.filter((r) => r.status === 'pending').length}
+                          </span>
+                        )}
+                      </button>
                       <button
                         type="button"
                         onClick={() => assetInputRef.current?.click()}
@@ -2016,10 +2147,24 @@ export default function App() {
         defaultPersonName={selectedLab?.ownerName || user?.displayName || ''}
         defaultDepartment={selectedLab?.department || ''}
         readOnly={!canEdit}
+        canReport={Boolean(user && !canEdit)}
         onClose={() => setEditingPcId(null)}
         onSave={handleSavePc}
         onSaveAsset={handleSaveAsset}
+        onReportIssue={handleReportIssue}
       />
+
+      {canEdit && (
+        <IssueReportsModal
+          open={reportsModalOpen}
+          labName={selectedLab?.name}
+          labType={labType}
+          reports={issueReports}
+          onClose={() => setReportsModalOpen(false)}
+          onApprove={handleApproveIssueReport}
+          onDismiss={handleDismissIssueReport}
+        />
+      )}
 
       <LabProfileModal
         open={profileModal.open}

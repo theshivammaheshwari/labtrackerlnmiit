@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Monitor, Save, Check, Lock, History, FileText, Cpu, AlertTriangle, ExternalLink } from 'lucide-react';
+import { X, Monitor, Save, Check, Lock, History, FileText, Cpu, AlertTriangle, ExternalLink, Send } from 'lucide-react';
 import { GRID_FIXTURES, LAB_TYPES, STATUS_LABELS, STATUS_STYLES, isFixtureId, stationName } from '../utils/tracker';
 
 const STATUS_OPTIONS = [
@@ -22,9 +22,11 @@ export default function EditorModal({
   defaultPersonName = '',
   defaultDepartment = '',
   readOnly = false,
+  canReport = false,
   onClose,
   onSave,
   onSaveAsset,
+  onReportIssue,
 }) {
   const isFixture = isFixtureId(pcId);
   const unitLabel = isFixture
@@ -44,6 +46,9 @@ export default function EditorModal({
   const [reservedFor, setReservedFor] = useState('');
   const [reservedPurpose, setReservedPurpose] = useState('Research');
   const [reservedTill, setReservedTill] = useState('');
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportIssues, setReportIssues] = useState([]);
+  const [reportNotes, setReportNotes] = useState('');
   const [ip, setIp] = useState('');
   const [os, setOs] = useState('');
   const [assetCode, setAssetCode] = useState('');
@@ -65,6 +70,9 @@ export default function EditorModal({
     setReservedFor(entry?.reservedFor || '');
     setReservedPurpose(entry?.reservedPurpose || 'Research');
     setReservedTill(entry?.reservedTill || '');
+    setReportOpen(false);
+    setReportIssues([]);
+    setReportNotes('');
     setIp(asset?.ip || '');
     setOs(asset?.os || '');
     setAssetCode(asset?.assetCode || '');
@@ -611,6 +619,91 @@ export default function EditorModal({
                   {entry?.notes || 'No notes added.'}
                 </p>
               </div>
+
+              {canReport && (
+                <div className="rounded-xl border border-[#F84464]/30 bg-[#FFF0F3]/40 p-4 space-y-3">
+                  {!reportOpen ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#1F2533]">
+                        Found a problem with {titleName}?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setReportOpen(true)}
+                        className="px-3 py-1.5 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1.5"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        Report Issue
+                      </button>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!reportIssues.length && !reportNotes.trim()) return;
+                        onReportIssue &&
+                          onReportIssue(pcId, {
+                            issues: reportIssues,
+                            notes: reportNotes.trim(),
+                          });
+                      }}
+                      className="space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-[#D91B42] uppercase tracking-wider">
+                          Report Issue to Lab In-Charge
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setReportOpen(false)}
+                          className="text-xs text-slate-500 hover:text-slate-700"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {issueCategories.map((cat) => {
+                          const sel = reportIssues.includes(cat);
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() =>
+                                setReportIssues((prev) =>
+                                  prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                                sel
+                                  ? 'bg-[#F84464] border-[#F84464] text-white'
+                                  : 'bg-white border-slate-300 text-slate-600'
+                              }`}
+                            >
+                              {cat}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <textarea
+                        rows={2}
+                        required={!reportIssues.length}
+                        maxLength={1000}
+                        value={reportNotes}
+                        onChange={(e) => setReportNotes(e.target.value)}
+                        placeholder="Describe the issue (e.g. Mouse not working, No display)..."
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40"
+                      />
+                      <button
+                        type="submit"
+                        className="w-full py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        Submit Issue Report
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
 
               <div className="flex justify-end pt-2 border-t border-slate-100">
                 <button
