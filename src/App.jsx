@@ -27,6 +27,7 @@ import {
   Presentation,
   Tv,
   Shield,
+  User,
 } from 'lucide-react';
 import {
   auth,
@@ -77,6 +78,7 @@ import LabProfileModal from './components/LabProfileModal';
 import PrivateNotesModal from './components/PrivateNotesModal';
 import InventoryPanel from './components/InventoryPanel';
 import AdminPanelModal, { DEFAULT_ALLOWED_EMAILS } from './components/AdminPanelModal';
+import UserProfileModal from './components/UserProfileModal';
 
 const ALLOWED_DOMAIN = '@lnmiit.ac.in';
 const SELECTED_LAB_KEY = 'lab-tracker-selected-lab';
@@ -176,6 +178,8 @@ export default function App() {
   const [privateNotes, setPrivateNotes] = useState([]);
   const [notesModalOpen, setNotesModalOpen] = useState(false);
   const [labRequests, setLabRequests] = useState([]);
+  const [userProfile, setUserProfile] = useState(null);
+  const [userProfileOpen, setUserProfileOpen] = useState(false);
   const [allowedEmails, setAllowedEmails] = useState(DEFAULT_ALLOWED_EMAILS);
   const [allowedLoaded, setAllowedLoaded] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
@@ -195,6 +199,24 @@ export default function App() {
     const timer = setTimeout(() => setToast(''), 3600);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  // Listen to logged-in user's saved profile (for auto-fill on requests)
+  useEffect(() => {
+    if (!user?.uid) {
+      setUserProfile(null);
+      return;
+    }
+    const unsub = onSnapshot(
+      doc(db, 'users', user.uid),
+      (snap) => {
+        setUserProfile(snap.exists() ? snap.data() : null);
+      },
+      (err) => {
+        console.error('User profile listener error:', err);
+      }
+    );
+    return () => unsub();
+  }, [user?.uid]);
 
   // Listen to authorized lab creator emails in Firestore
   useEffect(() => {
@@ -1089,6 +1111,15 @@ export default function App() {
                 </div>
                 <button
                   type="button"
+                  onClick={() => setUserProfileOpen(true)}
+                  className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
+                  title="Edit your saved Roll No, Phone, Dept for auto-fill"
+                >
+                  <User className="w-3.5 h-3.5 text-sky-300" />
+                  My Profile
+                </button>
+                <button
+                  type="button"
                   onClick={handleLogout}
                   className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-[#F84464] text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
                 >
@@ -1400,6 +1431,7 @@ export default function App() {
                 loans={inventoryLoans}
                 requests={labRequests}
                 user={user}
+                userProfile={userProfile}
                 canEdit={canEdit}
                 ownerName={selectedLab.ownerName || user?.displayName || ''}
                 ownerEmail={selectedLab.ownerEmail || user?.email || ''}
@@ -1407,6 +1439,7 @@ export default function App() {
                 onSubmitRequest={async (items, meta) => {
                   if (!user || !selectedLab?.id) return;
                   try {
+                    const now = new Date().toISOString();
                     await addDoc(collection(db, 'labs', selectedLab.id, 'requests'), {
                       items,
                       requesterUid: user.uid,
@@ -1418,8 +1451,24 @@ export default function App() {
                       dueDate: meta.dueDate || '',
                       purpose: meta.purpose || '',
                       status: 'pending',
-                      createdAt: new Date().toISOString(),
+                      createdAt: now,
                     });
+                    // Auto-save profile details if user hasn't saved them yet
+                    if (!userProfile && (meta.rollNo || meta.phone)) {
+                      setDoc(
+                        doc(db, 'users', user.uid),
+                        {
+                          name: meta.borrowerName || user.displayName || '',
+                          role: 'Student',
+                          rollNo: meta.rollNo || '',
+                          department: 'CSE',
+                          phone: meta.phone || '',
+                          email: user.email || '',
+                          updatedAt: now,
+                        },
+                        { merge: true }
+                      ).catch(() => {});
+                    }
                     showToast('Component request sent to Lab In-Charge!');
                   } catch (err) {
                     console.error('Submit request error:', err);
@@ -1993,6 +2042,28 @@ export default function App() {
           onDeleteNote={handleDeletePrivateNote}
         />
       )}
+
+      <UserProfileModal
+        open={userProfileOpen}
+        user={user}
+        profile={userProfile}
+        onClose={() => setUserProfileOpen(false)}
+        onSave={async (profileData) => {
+          if (!user?.uid) return;
+          try {
+            await setDoc(
+              doc(db, 'users', user.uid),
+              { ...profileData, updatedAt: new Date().toISOString() },
+              { merge: true }
+            );
+            setUserProfileOpen(false);
+            showToast('Profile saved! Details will auto-fill on requests.');
+          } catch (err) {
+            console.error('Save user profile error:', err);
+            showToast('Could not save profile. Check Firestore rules.');
+          }
+        }}
+      />
 
       <AdminPanelModal
         open={adminOpen}

@@ -41,6 +41,7 @@ export default function InventoryPanel({
   loans = [],
   requests = [],
   user = null,
+  userProfile = null,
   canEdit,
   ownerName,
   ownerEmail,
@@ -244,10 +245,10 @@ export default function InventoryPanel({
       onToast('No available units left.');
       return;
     }
-    setBorrowerName(!canEdit && user?.displayName ? user.displayName : '');
-    setRollNo('');
-    setPhone('');
-    setBorrowerEmail(!canEdit && user?.email ? user.email : '');
+    setBorrowerName(!canEdit ? userProfile?.name || user?.displayName || '' : '');
+    setRollNo(!canEdit ? userProfile?.rollNo || '' : '');
+    setPhone(!canEdit ? userProfile?.phone || '' : '');
+    setBorrowerEmail(!canEdit ? userProfile?.email || user?.email || '' : '');
     setPurpose('');
     setIssueQty(1);
     setDueDate('');
@@ -325,10 +326,10 @@ export default function InventoryPanel({
   };
 
   const openKitCheckout = () => {
-    setBorrowerName(!canEdit && user?.displayName ? user.displayName : '');
-    setRollNo('');
-    setPhone('');
-    setBorrowerEmail(!canEdit && user?.email ? user.email : '');
+    setBorrowerName(!canEdit ? userProfile?.name || user?.displayName || '' : '');
+    setRollNo(!canEdit ? userProfile?.rollNo || '' : '');
+    setPhone(!canEdit ? userProfile?.phone || '' : '');
+    setBorrowerEmail(!canEdit ? userProfile?.email || user?.email || '' : '');
     setPurpose('');
     setDueDate('');
     setKitModalOpen(true);
