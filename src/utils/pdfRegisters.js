@@ -6,6 +6,7 @@ import {
   LAB_TYPES,
   STATUS_LABELS,
   computeItemPricing,
+  maskPhoneNumber,
   stationName,
 } from './tracker';
 
@@ -344,7 +345,7 @@ export function downloadMaintenanceRegisterPdf(
   return true;
 }
 
-export function downloadIssueRegisterPdf(lab, loans = []) {
+export function downloadIssueRegisterPdf(lab, loans = [], showFullPhone = false) {
   if (!loans.length) return false;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   let y = addOfficialHeader(doc, 'IoT & Lab Component Issue / Return Register', lab);
@@ -371,7 +372,7 @@ export function downloadIssueRegisterPdf(lab, loans = []) {
     loan.issuedAt ? new Date(loan.issuedAt).toLocaleDateString() : '—',
     `${loan.qty ?? 1} × ${loan.itemName || ''}`,
     `${loan.borrowerName || ''}${loan.rollNo ? ` (${loan.rollNo})` : ''}`,
-    [loan.phone, loan.email].filter(Boolean).join(' / ') || '—',
+    [maskPhoneNumber(loan.phone, showFullPhone), loan.email].filter(Boolean).join(' / ') || '—',
     loan.purpose || '—',
     loan.dueDate || '—',
     loan.returnedAt

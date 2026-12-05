@@ -29,6 +29,7 @@ import {
   buildInventoryTemplateCsv,
   computeItemPricing,
   downloadFile,
+  maskPhoneNumber,
   parseInventoryExcel,
 } from '../utils/tracker';
 import {
@@ -630,7 +631,7 @@ export default function InventoryPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    const csv = buildInventoryLoansCsv(loans);
+                    const csv = buildInventoryLoansCsv(loans, canEdit);
                     if (!csv) {
                       onToast('No issue/return records yet.');
                       return;
@@ -676,7 +677,7 @@ export default function InventoryPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    const ok = downloadIssueRegisterPdf(lab || { name: labName }, loans);
+                    const ok = downloadIssueRegisterPdf(lab || { name: labName }, loans, canEdit);
                     if (!ok) onToast('No issue/return records yet.');
                     else onToast('Official Issue/Return Register (PDF) downloaded!');
                   }}
@@ -1069,7 +1070,7 @@ export default function InventoryPanel({
                       </td>
                       <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-600">
                         <div>{req.rollNo || '—'}</div>
-                        <div className="text-[11px]">{req.phone || '—'}</div>
+                        <div className="text-[11px]">{req.phone ? maskPhoneNumber(req.phone, canEdit) : '—'}</div>
                       </td>
                       <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
                         <div>{req.purpose || '—'}</div>
@@ -1190,7 +1191,7 @@ export default function InventoryPanel({
                         {loan.rollNo || '—'}
                       </td>
                       <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-600">
-                        {loan.phone || '—'}
+                        {loan.phone ? maskPhoneNumber(loan.phone, canEdit) : '—'}
                       </td>
                       <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
                         {loan.email || '—'}

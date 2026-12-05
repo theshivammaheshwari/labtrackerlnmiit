@@ -1193,7 +1193,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        downloadCompleteLabWorkbook(selectedLab, records, totalPcs, labType);
+                        downloadCompleteLabWorkbook(selectedLab, records, totalPcs, labType, canEdit);
                         showToast('Complete multi-sheet Excel (.xlsx) downloaded!');
                       }}
                       className="px-2.5 py-1.5 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition-colors"

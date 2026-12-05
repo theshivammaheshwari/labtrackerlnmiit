@@ -588,7 +588,22 @@ export function buildInventoryStockCsv(inventory = [], issuedMap = {}) {
   return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
 }
 
-export function buildInventoryLoansCsv(loans = []) {
+export function maskPhoneNumber(phone, showFull = false) {
+  const str = String(phone || '').trim();
+  if (!str) return '';
+  if (showFull) return str;
+  let digitsToMask = 5;
+  const chars = str.split('');
+  for (let i = chars.length - 1; i >= 0 && digitsToMask > 0; i--) {
+    if (/\d/.test(chars[i])) {
+      chars[i] = 'x';
+      digitsToMask--;
+    }
+  }
+  return chars.join('');
+}
+
+export function buildInventoryLoansCsv(loans = [], showFullPhone = false) {
   if (!loans.length) return null;
   const csvCell = (value) => {
     const text = String(value ?? '');
@@ -603,7 +618,7 @@ export function buildInventoryLoansCsv(loans = []) {
       loan.qty ?? 1,
       loan.borrowerName || '',
       loan.rollNo || '',
-      loan.phone || '',
+      maskPhoneNumber(loan.phone, showFullPhone),
       loan.email || '',
       loan.purpose || '',
       loan.status || '',
@@ -616,7 +631,7 @@ export function buildInventoryLoansCsv(loans = []) {
   return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
 }
 
-export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAULT_TOTAL_PCS, labType = 'computer') {
+export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAULT_TOTAL_PCS, labType = 'computer', showFullPhone = false) {
   const wb = XLSX.utils.book_new();
   const unitLabel = LAB_TYPES[labType]?.unitLabel || 'PC';
   const historyMap = lab?.history || {};
@@ -818,7 +833,7 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
       loan.qty ?? 1,
       loan.borrowerName || '',
       loan.rollNo || '',
-      loan.phone || '',
+      maskPhoneNumber(loan.phone, showFullPhone),
       loan.email || '',
       loan.purpose || '',
       loan.status || '',
