@@ -41,6 +41,7 @@ import {
   deleteDoc,
   onSnapshot,
   query,
+  where,
   orderBy,
   signInWithPopup,
   signOut,
@@ -174,6 +175,7 @@ export default function App() {
   const [profileModal, setProfileModal] = useState({ open: false, mode: 'create' });
   const [privateNotes, setPrivateNotes] = useState([]);
   const [notesModalOpen, setNotesModalOpen] = useState(false);
+  const [labRequests, setLabRequests] = useState([]);
   const [allowedEmails, setAllowedEmails] = useState(DEFAULT_ALLOWED_EMAILS);
   const [allowedLoaded, setAllowedLoaded] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
@@ -224,21 +226,21 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  // Listen to Firebase Auth and enforce whitelist
+  // Listen to Firebase Auth and enforce @lnmiit.ac.in domain
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
-      if (currentUser && allowedLoaded && !isAuthorizedCreator(currentUser.email)) {
+      if (currentUser && !isAllowedEmail(currentUser.email)) {
         await signOut(auth);
         setUser(null);
         setAuthLoading(false);
-        showToast('Access denied: Your email is not authorized to create/edit labs.');
+        showToast('Only @lnmiit.ac.in Google accounts are allowed.');
         return;
       }
       setUser(currentUser);
       setAuthLoading(false);
     });
     return () => unsub();
-  }, [allowedLoaded, allowedEmails]);
+  }, []);
 
   // Listen to all labs in Firestore (publicly readable)
   useEffect(() => {
@@ -303,13 +305,38 @@ export default function App() {
   const unitLabel = LAB_TYPES[labType]?.unitLabel || 'PC';
   const unitPlural = LAB_TYPES[labType]?.pluralLabel || 'PCs';
   const totalPcs = selectedLab?.totalPcs || DEFAULT_TOTAL_PCS;
-  const canEdit = Boolean(user && selectedLab && user.uid === selectedLab.ownerUid);
+  const canCreateLab = Boolean(user && isAuthorizedCreator(user.email));
+  const canEdit = Boolean(user && selectedLab && canCreateLab && user.uid === selectedLab.ownerUid);
   const historyMap = selectedLab?.history || {};
   const reservedHistoryMap = selectedLab?.reservedHistory || {};
   const assetsMap = selectedLab?.assets || {};
   const inventoryList = selectedLab?.inventory || [];
   const inventoryLoans = selectedLab?.inventoryLoans || [];
   const todayStr = new Date().toISOString().slice(0, 10);
+
+  // Listen to Component Requests for the selected lab (all for owner, own requests for student/faculty)
+  useEffect(() => {
+    if (!user || !selectedLab?.id) {
+      setLabRequests([]);
+      return;
+    }
+    const reqRef = collection(db, 'labs', selectedLab.id, 'requests');
+    const q = canEdit
+      ? query(reqRef, orderBy('createdAt', 'desc'))
+      : query(reqRef, where('requesterUid', '==', user.uid));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
+        setLabRequests(list);
+      },
+      (err) => {
+        console.error('Requests listener error:', err);
+      }
+    );
+    return () => unsub();
+  }, [user, selectedLab?.id, canEdit]);
 
   // Private In-Charge Notes (ONLY fetched when user is the lab owner)
   useEffect(() => {
@@ -350,12 +377,17 @@ export default function App() {
   const handleGoogleLogin = async () => {
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      if (!isAuthorizedCreator(result.user?.email)) {
+      if (!isAllowedEmail(result.user?.email)) {
         await signOut(auth);
-        showToast('Access denied: Your email is not authorized. Contact Admin.');
+        showToast('Access denied: Only @lnmiit.ac.in Google accounts are allowed.');
         return;
       }
-      showToast(`Signed in as ${result.user.displayName || result.user.email}`);
+      const isCreator = isAuthorizedCreator(result.user?.email);
+      showToast(
+        isCreator
+          ? `Signed in as Lab Creator (${result.user.displayName || result.user.email})`
+          : `Signed in as Student/Faculty (${result.user.displayName || result.user.email})`
+      );
     } catch (err) {
       if (err?.code !== 'auth/popup-closed-by-user') {
         console.error('Google Sign-In failed:', err);
@@ -1041,8 +1073,17 @@ export default function App() {
                   />
                 ) : null}
                 <div className="hidden sm:block text-left leading-tight">
-                  <div className="text-xs font-semibold text-white">
-                    {user.displayName || 'LNMIIT User'}
+                  <div className="text-xs font-semibold text-white flex items-center gap-1.5">
+                    <span>{user.displayName || 'LNMIIT User'}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                        canCreateLab
+                          ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+                          : 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
+                      }`}
+                    >
+                      {canCreateLab ? 'Lab Creator' : 'Student / Faculty'}
+                    </span>
                   </div>
                   <div className="text-[10px] text-slate-300">{user.email}</div>
                 </div>
@@ -1178,7 +1219,7 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {user ? (
+            {canCreateLab ? (
               <button
                 type="button"
                 onClick={() => setProfileModal({ open: true, mode: 'create' })}
@@ -1187,16 +1228,16 @@ export default function App() {
                 <Plus className="w-4 h-4" />
                 Add Your Lab
               </button>
-            ) : (
+            ) : !user ? (
               <button
                 type="button"
                 onClick={handleGoogleLogin}
                 className="px-3.5 py-2 rounded-lg border border-[#F84464] text-[#F84464] hover:bg-[#FFF0F3] text-xs font-semibold flex items-center gap-1.5 transition-colors"
               >
-                <Plus className="w-4 h-4" />
-                Sign in to Add Lab
+                <LogIn className="w-4 h-4" />
+                Sign in (@lnmiit.ac.in)
               </button>
-            )}
+            ) : null}
 
             {canEdit && (
               <>
@@ -1284,7 +1325,12 @@ export default function App() {
                   }`}
                 >
                   <Package className="w-4 h-4 text-[#F84464]" />
-                  IoT &amp; Lab Inventory ({inventoryList.length})
+                  <span>IoT &amp; Lab Inventory ({inventoryList.length})</span>
+                  {canEdit && labRequests.filter((r) => r.status === 'pending').length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] font-mono leading-none">
+                      {labRequests.filter((r) => r.status === 'pending').length} req
+                    </span>
+                  )}
                 </button>
               </div>
 
@@ -1352,10 +1398,84 @@ export default function App() {
                 labName={selectedLab.name}
                 inventory={inventoryList}
                 loans={inventoryLoans}
+                requests={labRequests}
+                user={user}
                 canEdit={canEdit}
                 ownerName={selectedLab.ownerName || user?.displayName || ''}
                 ownerEmail={selectedLab.ownerEmail || user?.email || ''}
                 onToast={showToast}
+                onSubmitRequest={async (items, meta) => {
+                  if (!user || !selectedLab?.id) return;
+                  try {
+                    await addDoc(collection(db, 'labs', selectedLab.id, 'requests'), {
+                      items,
+                      requesterUid: user.uid,
+                      requesterEmail: user.email,
+                      borrowerName: meta.borrowerName,
+                      rollNo: meta.rollNo,
+                      phone: meta.phone,
+                      email: meta.email || user.email,
+                      dueDate: meta.dueDate || '',
+                      purpose: meta.purpose || '',
+                      status: 'pending',
+                      createdAt: new Date().toISOString(),
+                    });
+                    showToast('Component request sent to Lab In-Charge!');
+                  } catch (err) {
+                    console.error('Submit request error:', err);
+                    showToast('Could not submit request. Check Firestore rules.');
+                  }
+                }}
+                onApproveRequest={async (req) => {
+                  if (!canEdit || !selectedLab?.id) return;
+                  try {
+                    const now = new Date().toISOString();
+                    const newLoans = (req.items || []).map((it, idx) => ({
+                      id: `loan_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+                      itemId: it.itemId,
+                      itemName: it.itemName,
+                      qty: Number(it.qty) || 1,
+                      borrowerName: req.borrowerName || '',
+                      rollNo: req.rollNo || '',
+                      phone: req.phone || '',
+                      email: req.email || req.requesterEmail || '',
+                      purpose: req.purpose || '',
+                      issuedAt: now,
+                      dueDate: req.dueDate || '',
+                      status: 'issued',
+                      returnedAt: null,
+                      issuedBy: selectedLab.ownerName || user?.displayName || 'Lab In-Charge',
+                    }));
+                    await updateDoc(doc(db, 'labs', selectedLab.id), {
+                      inventoryLoans: [...newLoans, ...inventoryLoans],
+                      updatedAt: now,
+                    });
+                    await updateDoc(doc(db, 'labs', selectedLab.id, 'requests', req.id), {
+                      status: 'approved',
+                      resolvedAt: now,
+                      resolvedBy: selectedLab.ownerName || user?.displayName || 'Lab In-Charge',
+                    });
+                    showToast(`Approved & issued to ${req.borrowerName}!`);
+                  } catch (err) {
+                    console.error('Approve request error:', err);
+                    showToast('Could not approve request.');
+                  }
+                }}
+                onRejectRequest={async (req, reason) => {
+                  if (!canEdit || !selectedLab?.id) return;
+                  try {
+                    await updateDoc(doc(db, 'labs', selectedLab.id, 'requests', req.id), {
+                      status: 'rejected',
+                      rejectReason: reason || '',
+                      resolvedAt: new Date().toISOString(),
+                      resolvedBy: selectedLab.ownerName || user?.displayName || 'Lab In-Charge',
+                    });
+                    showToast(`Rejected request from ${req.borrowerName}.`);
+                  } catch (err) {
+                    console.error('Reject request error:', err);
+                    showToast('Could not reject request.');
+                  }
+                }}
                 onSaveInventory={async (nextInventory, nextLoans) => {
                   if (!selectedLab || !canEdit) return;
                   setCloudState({ status: 'saving', text: 'Saving to Firebase...' });

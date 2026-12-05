@@ -18,6 +18,8 @@ import {
   ShoppingCart,
   MessageCircle,
   Mail,
+  Send,
+  XCircle,
 } from 'lucide-react';
 import {
   INVENTORY_CATEGORIES,
@@ -37,10 +39,15 @@ export default function InventoryPanel({
   labName,
   inventory = [],
   loans = [],
+  requests = [],
+  user = null,
   canEdit,
   ownerName,
   ownerEmail,
   onSaveInventory,
+  onSubmitRequest,
+  onApproveRequest,
+  onRejectRequest,
   onToast,
 }) {
   const [subTab, setSubTab] = useState('stock'); // 'stock' | 'loans'
@@ -234,13 +241,13 @@ export default function InventoryPanel({
     const issued = issuedMap[item.id] || 0;
     const avail = Math.max(0, (item.totalQty || 0) - (item.damagedQty || 0) - issued);
     if (avail <= 0) {
-      onToast('No available units left to issue.');
+      onToast('No available units left.');
       return;
     }
-    setBorrowerName('');
+    setBorrowerName(!canEdit && user?.displayName ? user.displayName : '');
     setRollNo('');
     setPhone('');
-    setBorrowerEmail('');
+    setBorrowerEmail(!canEdit && user?.email ? user.email : '');
     setPurpose('');
     setIssueQty(1);
     setDueDate('');
@@ -249,11 +256,28 @@ export default function InventoryPanel({
 
   const handleIssueSubmit = (e) => {
     e.preventDefault();
-    if (!canEdit || !issueModal.item) return;
+    if (!issueModal.item) return;
     const item = issueModal.item;
     const issued = issuedMap[item.id] || 0;
     const avail = Math.max(0, (item.totalQty || 0) - (item.damagedQty || 0) - issued);
     const qty = Math.max(1, Math.min(avail, Number(issueQty) || 1));
+
+    if (!canEdit) {
+      if (!user || !onSubmitRequest) return;
+      onSubmitRequest(
+        [{ itemId: item.id, itemName: item.name, qty }],
+        {
+          borrowerName: borrowerName.trim(),
+          rollNo: rollNo.trim().toUpperCase(),
+          phone: phone.trim(),
+          email: borrowerEmail.trim() || user.email || '',
+          dueDate: dueDate || '',
+          purpose: purpose.trim(),
+        }
+      );
+      setIssueModal({ open: false, item: null });
+      return;
+    }
 
     const newLoan = {
       id: `loan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -278,7 +302,7 @@ export default function InventoryPanel({
   };
 
   const toggleKitItem = (item, avail) => {
-    if (!canEdit) return;
+    if (!canEdit && !user) return;
     setKitCart((prev) => {
       const exists = prev.some((c) => c.itemId === item.id);
       if (exists) return prev.filter((c) => c.itemId !== item.id);
@@ -301,10 +325,10 @@ export default function InventoryPanel({
   };
 
   const openKitCheckout = () => {
-    setBorrowerName('');
+    setBorrowerName(!canEdit && user?.displayName ? user.displayName : '');
     setRollNo('');
     setPhone('');
-    setBorrowerEmail('');
+    setBorrowerEmail(!canEdit && user?.email ? user.email : '');
     setPurpose('');
     setDueDate('');
     setKitModalOpen(true);
@@ -312,7 +336,26 @@ export default function InventoryPanel({
 
   const handleKitIssueSubmit = (e) => {
     e.preventDefault();
-    if (!canEdit || kitCart.length === 0) return;
+    if (kitCart.length === 0) return;
+
+    if (!canEdit) {
+      if (!user || !onSubmitRequest) return;
+      onSubmitRequest(
+        kitCart.map((c) => ({ itemId: c.itemId, itemName: c.itemName, qty: c.qty })),
+        {
+          borrowerName: borrowerName.trim(),
+          rollNo: rollNo.trim().toUpperCase(),
+          phone: phone.trim(),
+          email: borrowerEmail.trim() || user.email || '',
+          dueDate: dueDate || '',
+          purpose: purpose.trim() ? `[Kit] ${purpose.trim()}` : '[Project Kit]',
+        }
+      );
+      setKitCart([]);
+      setKitModalOpen(false);
+      return;
+    }
+
     const now = new Date().toISOString();
     const kitTag = purpose.trim() ? `[Kit] ${purpose.trim()}` : '[Project Kit]';
     const newLoans = kitCart.map((c, idx) => ({
@@ -463,7 +506,36 @@ export default function InventoryPanel({
               >
                 Issue / Return ({loans.filter((l) => l.status === 'issued').length} active)
               </button>
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => setSubTab('requests')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                    subTab === 'requests'
+                      ? 'bg-white text-[#F84464] shadow-sm'
+                      : 'text-slate-600 hover:text-[#1F2533]'
+                  }`}
+                >
+                  <span>{canEdit ? 'Requests' : 'My Requests'}</span>
+                  {requests.filter((r) => r.status === 'pending').length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] font-mono leading-none">
+                      {requests.filter((r) => r.status === 'pending').length}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
+
+            {!canEdit && user && kitCart.length > 0 && (
+              <button
+                type="button"
+                onClick={openKitCheckout}
+                className="px-3.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm ring-2 ring-[#F84464]/50"
+              >
+                <ShoppingCart className="w-3.5 h-3.5 text-[#F84464]" />
+                Request Kit ({kitCart.length})
+              </button>
+            )}
 
             {canEdit && (
               <>
@@ -660,7 +732,7 @@ export default function InventoryPanel({
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Available</th>
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Issued</th>
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Damaged</th>
-                    {canEdit && <th className="py-2.5 px-3 text-center">Actions</th>}
+                    {(canEdit || user) && <th className="py-2.5 px-3 text-center">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -782,7 +854,7 @@ export default function InventoryPanel({
                             damaged
                           )}
                         </td>
-                        {canEdit && (
+                        {(canEdit || user) && (
                           <td className="py-2 px-3">
                             <div className="flex items-center justify-center gap-1.5">
                               <button
@@ -805,31 +877,162 @@ export default function InventoryPanel({
                                 onClick={() => openIssueModal(item)}
                                 className="px-2.5 py-1 rounded bg-[#F84464] hover:bg-[#E03554] disabled:opacity-40 text-[11px] font-semibold text-white flex items-center gap-1"
                               >
-                                <ArrowUpRight className="w-3 h-3" />
-                                Issue
+                                {canEdit ? (
+                                  <>
+                                    <ArrowUpRight className="w-3 h-3" />
+                                    Issue
+                                  </>
+                                ) : (
+                                  <>
+                                    <Send className="w-3 h-3" />
+                                    Request
+                                  </>
+                                )}
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => openEditItem(item)}
-                                className="p-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                                title="Edit component"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteItem(item)}
-                                className="p-1 rounded border border-rose-200 bg-white text-[#D91B42] hover:bg-[#FFF0F3]"
-                                title="Delete component"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {canEdit && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditItem(item)}
+                                    className="p-1 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                                    title="Edit component"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteItem(item)}
+                                    className="p-1 rounded border border-rose-200 bg-white text-[#D91B42] hover:bg-[#FFF0F3]"
+                                    title="Delete component"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </td>
                         )}
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      ) : subTab === 'requests' ? (
+        requests.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm space-y-2">
+            <Send className="w-10 h-10 text-slate-300 mx-auto" />
+            <p className="text-sm font-semibold text-[#1F2533]">
+              {canEdit ? 'No Component Requests Yet' : 'You Have No Requests Yet'}
+            </p>
+            <p className="text-xs text-slate-500">
+              {canEdit
+                ? 'Student/Faculty component requests will appear here for approval.'
+                : 'Go to Stock Catalog and click Request on any available component.'}
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[#333545] text-white text-[11px] uppercase tracking-wider">
+                    <th className="py-2.5 px-3 border-r border-white/10 text-center w-10">#</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Requested Items</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Requester</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Roll No / Phone</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Purpose &amp; Due</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Status</th>
+                    {canEdit && <th className="py-2.5 px-3 text-center">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {requests.map((req, idx) => (
+                    <tr
+                      key={req.id}
+                      className={`${
+                        idx % 2 === 0 ? 'bg-white' : 'bg-[#F5F5FA]/70'
+                      } hover:bg-[#FFF0F3]/40 transition-colors`}
+                    >
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-slate-400">
+                        {idx + 1}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-bold text-[#1F2533]">
+                        {(req.items || []).map((it, i) => (
+                          <div key={i}>
+                            {it.qty} × {it.itemName}
+                          </div>
+                        ))}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200">
+                        <div className="font-semibold text-[#1F2533]">{req.borrowerName}</div>
+                        <div className="text-[11px] text-slate-500">{req.requesterEmail}</div>
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-slate-600">
+                        <div>{req.rollNo || '—'}</div>
+                        <div className="text-[11px]">{req.phone || '—'}</div>
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
+                        <div>{req.purpose || '—'}</div>
+                        {req.dueDate && (
+                          <div className="text-[11px] text-slate-400">Due: {req.dueDate}</div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                            req.status === 'approved'
+                              ? 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
+                              : req.status === 'rejected'
+                              ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/40'
+                              : 'bg-amber-50 text-amber-700 border-amber-400'
+                          }`}
+                        >
+                          {req.status}
+                        </span>
+                        {req.rejectReason && (
+                          <div className="mt-1 text-[10px] text-[#D91B42]">{req.rejectReason}</div>
+                        )}
+                      </td>
+                      {canEdit && (
+                        <td className="py-2 px-3">
+                          {req.status === 'pending' ? (
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => onApproveRequest && onApproveRequest(req)}
+                                className="px-2.5 py-1 rounded bg-[#1EA83C] hover:bg-emerald-700 text-[11px] font-semibold text-white flex items-center gap-1"
+                              >
+                                <CheckCircle2 className="w-3 h-3" />
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const reason = window.prompt('Optional reject reason:', '') ?? null;
+                                  if (reason !== null && onRejectRequest) {
+                                    onRejectRequest(req, reason.trim());
+                                  }
+                                }}
+                                className="px-2 py-1 rounded border border-rose-200 bg-[#FFF0F3] hover:bg-rose-100 text-[11px] font-semibold text-[#D91B42] flex items-center gap-1"
+                              >
+                                <XCircle className="w-3 h-3" />
+                                Reject
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="block text-center text-[11px] text-slate-400">
+                              {req.resolvedAt
+                                ? new Date(req.resolvedAt).toLocaleDateString()
+                                : 'Done'}
+                            </span>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -1119,7 +1322,9 @@ export default function InventoryPanel({
           >
             <div className="flex items-center justify-between px-6 py-4 bg-[#333545] text-white">
               <div>
-                <h3 className="text-base font-bold">Issue Component</h3>
+                <h3 className="text-base font-bold">
+                  {canEdit ? 'Issue Component' : 'Request Component'}
+                </h3>
                 <p className="text-xs text-slate-300">{issueModal.item.name}</p>
               </div>
               <button
@@ -1238,8 +1443,17 @@ export default function InventoryPanel({
                   type="submit"
                   className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-sm font-semibold text-white flex items-center gap-1.5"
                 >
-                  <ArrowUpRight className="w-4 h-4" />
-                  Confirm Issue
+                  {canEdit ? (
+                    <>
+                      <ArrowUpRight className="w-4 h-4" />
+                      Confirm Issue
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      Submit Request
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -1261,7 +1475,9 @@ export default function InventoryPanel({
               <div className="flex items-center gap-2.5">
                 <ShoppingCart className="w-5 h-5 text-[#F84464]" />
                 <div>
-                  <h3 className="text-base font-bold">Issue Project Kit</h3>
+                  <h3 className="text-base font-bold">
+                    {canEdit ? 'Issue Project Kit' : 'Request Project Kit'}
+                  </h3>
                   <p className="text-xs text-slate-300">{kitCart.length} component(s) selected</p>
                 </div>
               </div>
@@ -1401,7 +1617,7 @@ export default function InventoryPanel({
                   className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] disabled:opacity-40 text-sm font-semibold text-white flex items-center gap-1.5"
                 >
                   <ShoppingCart className="w-4 h-4" />
-                  Confirm Kit Issue
+                  {canEdit ? 'Confirm Kit Issue' : 'Submit Kit Request'}
                 </button>
               </div>
             </form>

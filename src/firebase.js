@@ -9,6 +9,7 @@ import {
   deleteDoc,
   onSnapshot,
   query,
+  where,
   orderBy,
 } from 'firebase/firestore';
 import {
@@ -49,6 +50,7 @@ export {
   deleteDoc,
   onSnapshot,
   query,
+  where,
   orderBy,
   signInWithPopup,
   signOut,
