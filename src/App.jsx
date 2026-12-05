@@ -1498,7 +1498,7 @@ export default function App() {
                   }`}
                 >
                   <Package className="w-4 h-4 text-[#F84464]" />
-                  <span>IoT &amp; Lab Inventory ({inventoryList.length})</span>
+                  <span>Lab Inventory ({inventoryList.length})</span>
                   {canEdit && labRequests.filter((r) => r.status === 'pending').length > 0 && (
                     <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] font-mono leading-none">
                       {labRequests.filter((r) => r.status === 'pending').length} req
