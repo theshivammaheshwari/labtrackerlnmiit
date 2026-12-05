@@ -281,23 +281,32 @@ export default function EditorModal({
                       {ECE_BENCH_EQUIPMENT.map((eq) => {
                         const slot = benchItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
                         return (
-                          <div key={eq.code} className="px-3.5 py-2 flex items-center justify-between text-xs">
-                            <div>
-                              <span className="font-mono font-bold text-[#1F2533] mr-2">{eq.code}</span>
-                              <span className="text-slate-600">{eq.name}</span>
+                          <div key={eq.code} className="px-3.5 py-2.5 text-xs space-y-1">
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <span className="font-mono font-bold text-[#1F2533] mr-2">{eq.code}</span>
+                                <span className="text-slate-600">{eq.name}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono font-bold text-[#1F2533]">Qty: {slot.qty}</span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                    slot.status === 'faulty'
+                                      ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/40'
+                                      : 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
+                                  }`}
+                                >
+                                  {slot.status === 'faulty' ? 'Faulty' : 'OK'}
+                                </span>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-bold text-[#1F2533]">Qty: {slot.qty}</span>
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                  slot.status === 'faulty'
-                                    ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/40'
-                                    : 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
-                                }`}
-                              >
-                                {slot.status === 'faulty' ? 'Faulty' : 'OK'}
-                              </span>
-                            </div>
+                            {(slot.assetNo || slot.serialNo || slot.model) && (
+                              <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-mono text-slate-500">
+                                {slot.assetNo && <span>Asset: {slot.assetNo}</span>}
+                                {slot.serialNo && <span>S/N: {slot.serialNo}</span>}
+                                {slot.model && <span className="font-sans">Model: {slot.model}</span>}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -445,60 +454,103 @@ export default function EditorModal({
                     </div>
                     <div className="divide-y divide-slate-200 bg-white">
                       {ECE_BENCH_EQUIPMENT.map((eq) => {
-                        const slot = benchItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
+                        const slot = benchItems[eq.code] || { qty: eq.defaultQty, status: 'ok', assetNo: '', serialNo: '', model: '' };
                         return (
-                          <div key={eq.code} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                            <div className="min-w-0">
-                              <span className="font-mono font-bold text-[#1F2533] mr-1.5">{eq.code}</span>
-                              <span className="text-slate-500 text-[11px] truncate">{eq.name}</span>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <div className="inline-flex items-center gap-1">
+                          <div key={eq.code} className="px-3 py-2.5 text-xs space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className="font-mono font-bold text-[#1F2533] mr-1.5">{eq.code}</span>
+                                <span className="text-slate-500 text-[11px] truncate">{eq.name}</span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setBenchItems((prev) => ({
+                                        ...prev,
+                                        [eq.code]: { ...slot, qty: Math.max(0, (slot.qty ?? eq.defaultQty) - 1) },
+                                      }))
+                                    }
+                                    className="w-5 h-5 rounded border border-slate-300 bg-[#F5F5FA] hover:bg-slate-200 font-mono"
+                                  >
+                                    -
+                                  </button>
+                                  <span className="w-5 text-center font-mono font-bold">{slot.qty}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setBenchItems((prev) => ({
+                                        ...prev,
+                                        [eq.code]: { ...slot, qty: (slot.qty ?? eq.defaultQty) + 1 },
+                                      }))
+                                    }
+                                    className="w-5 h-5 rounded border border-slate-300 bg-[#F5F5FA] hover:bg-slate-200 font-mono"
+                                  >
+                                    +
+                                  </button>
+                                </div>
                                 <button
                                   type="button"
                                   onClick={() =>
                                     setBenchItems((prev) => ({
                                       ...prev,
-                                      [eq.code]: { ...slot, qty: Math.max(0, (slot.qty ?? eq.defaultQty) - 1) },
+                                      [eq.code]: {
+                                        ...slot,
+                                        status: slot.status === 'faulty' ? 'ok' : 'faulty',
+                                      },
                                     }))
                                   }
-                                  className="w-5 h-5 rounded border border-slate-300 bg-[#F5F5FA] hover:bg-slate-200 font-mono"
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                    slot.status === 'faulty'
+                                      ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]'
+                                      : 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/40'
+                                  }`}
                                 >
-                                  -
-                                </button>
-                                <span className="w-5 text-center font-mono font-bold">{slot.qty}</span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setBenchItems((prev) => ({
-                                      ...prev,
-                                      [eq.code]: { ...slot, qty: (slot.qty ?? eq.defaultQty) + 1 },
-                                    }))
-                                  }
-                                  className="w-5 h-5 rounded border border-slate-300 bg-[#F5F5FA] hover:bg-slate-200 font-mono"
-                                >
-                                  +
+                                  {slot.status === 'faulty' ? 'Faulty' : 'OK'}
                                 </button>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() =>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                              <input
+                                type="text"
+                                maxLength={80}
+                                value={slot.assetNo || ''}
+                                onChange={(e) =>
                                   setBenchItems((prev) => ({
                                     ...prev,
-                                    [eq.code]: {
-                                      ...slot,
-                                      status: slot.status === 'faulty' ? 'ok' : 'faulty',
-                                    },
+                                    [eq.code]: { ...slot, assetNo: e.target.value },
                                   }))
                                 }
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                  slot.status === 'faulty'
-                                    ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]'
-                                    : 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/40'
-                                }`}
-                              >
-                                {slot.status === 'faulty' ? 'Faulty' : 'OK'}
-                              </button>
+                                placeholder="Asset No"
+                                className="rounded border border-slate-200 bg-[#F5F5FA] px-2 py-1 text-[11px] font-mono text-[#1F2533] focus:outline-none focus:ring-1 focus:ring-[#F84464]/50 focus:bg-white"
+                              />
+                              <input
+                                type="text"
+                                maxLength={80}
+                                value={slot.serialNo || ''}
+                                onChange={(e) =>
+                                  setBenchItems((prev) => ({
+                                    ...prev,
+                                    [eq.code]: { ...slot, serialNo: e.target.value },
+                                  }))
+                                }
+                                placeholder="Serial No"
+                                className="rounded border border-slate-200 bg-[#F5F5FA] px-2 py-1 text-[11px] font-mono text-[#1F2533] focus:outline-none focus:ring-1 focus:ring-[#F84464]/50 focus:bg-white"
+                              />
+                              <input
+                                type="text"
+                                maxLength={80}
+                                value={slot.model || ''}
+                                onChange={(e) =>
+                                  setBenchItems((prev) => ({
+                                    ...prev,
+                                    [eq.code]: { ...slot, model: e.target.value },
+                                  }))
+                                }
+                                placeholder="Model / Make"
+                                className="rounded border border-slate-200 bg-[#F5F5FA] px-2 py-1 text-[11px] text-[#1F2533] focus:outline-none focus:ring-1 focus:ring-[#F84464]/50 focus:bg-white"
+                              />
                             </div>
                           </div>
                         );

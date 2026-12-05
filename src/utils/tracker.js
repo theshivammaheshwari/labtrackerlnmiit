@@ -98,7 +98,7 @@ export const ECE_BENCH_EQUIPMENT = [
 export function defaultBenchEquipment() {
   const map = {};
   for (const eq of ECE_BENCH_EQUIPMENT) {
-    map[eq.code] = { qty: eq.defaultQty, status: 'ok' };
+    map[eq.code] = { qty: eq.defaultQty, status: 'ok', assetNo: '', serialNo: '', model: '' };
   }
   return map;
 }
@@ -347,6 +347,44 @@ export function buildAssetsExportCsv(assetsMap = {}, totalPcs = DEFAULT_TOTAL_PC
     const text = String(value ?? '');
     return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
   };
+  if (labType === 'ece') {
+    const lines = [
+      [
+        'Bench',
+        'Instrument_Code',
+        'Instrument_Name',
+        'Qty',
+        'Status',
+        'Asset_No',
+        'Serial_No',
+        'Model_Make',
+        'Bench_Asset_Code',
+        'Next_Calibration_Due',
+        'SOP_URL',
+      ],
+    ];
+    for (let id = 1; id <= totalPcs; id++) {
+      const a = assetsMap[id] || {};
+      const benchItems = a.benchItems || defaultBenchEquipment();
+      for (const eq of ECE_BENCH_EQUIPMENT) {
+        const slot = benchItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
+        lines.push([
+          stationName(id, labType),
+          eq.code,
+          eq.name,
+          slot.qty ?? eq.defaultQty,
+          slot.status === 'faulty' ? 'Faulty' : 'OK',
+          slot.assetNo || '',
+          slot.serialNo || '',
+          slot.model || '',
+          a.assetCode || '',
+          a.nextCalibrationDate || '',
+          a.sopUrl || '',
+        ]);
+      }
+    }
+    return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
+  }
   const lines = [
     [
       LAB_TYPES[labType]?.unitLabel || 'PC',
@@ -772,6 +810,29 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
     ]);
   }
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(configRows), 'Configuration');
+
+  if (labType === 'ece') {
+    const benchRows = [
+      ['Bench', 'Code', 'Instrument', 'Qty', 'Status', 'Asset_No', 'Serial_No', 'Model_Make'],
+    ];
+    for (let id = 1; id <= totalPcs; id++) {
+      const benchItems = assetsMap[id]?.benchItems || defaultBenchEquipment();
+      for (const eq of ECE_BENCH_EQUIPMENT) {
+        const slot = benchItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
+        benchRows.push([
+          stationName(id, labType),
+          eq.code,
+          eq.name,
+          slot.qty ?? eq.defaultQty,
+          slot.status === 'faulty' ? 'Faulty' : 'OK',
+          slot.assetNo || '',
+          slot.serialNo || '',
+          slot.model || '',
+        ]);
+      }
+    }
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(benchRows), 'ECE Bench Equipment');
+  }
 
   // 6. IoT Stock Sheet
   const issuedMap = {};
