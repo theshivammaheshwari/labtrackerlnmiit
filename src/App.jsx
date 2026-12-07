@@ -503,7 +503,7 @@ export default function App() {
   const unitLabel = LAB_TYPES[labType]?.unitLabel || 'PC';
   const unitPlural = LAB_TYPES[labType]?.pluralLabel || 'PCs';
   const totalPcs = selectedLab?.totalPcs || DEFAULT_TOTAL_PCS;
-  const canCreateLab = Boolean(user && isAuthorizedCreator(user.email));
+  const canCreateLab = Boolean(isAdmin || (user && isAuthorizedCreator(user.email)));
   const userEmailLower = (user?.email || '').trim().toLowerCase();
   const isLabOwner = Boolean(
     user &&
@@ -518,7 +518,9 @@ export default function App() {
       userEmailLower &&
       selectedLab.assignedStaffEmails.map((e) => String(e).trim().toLowerCase()).includes(userEmailLower)
   );
-  const canEdit = Boolean(user && selectedLab && ((canCreateLab && isLabOwner) || isAssignedStaff));
+  const canEdit = Boolean(
+    selectedLab && (isAdmin || (user && ((canCreateLab && isLabOwner) || isAssignedStaff)))
+  );
   const isVerifiedFaculty = Boolean(
     user &&
       (verifiedFacultyEmails.includes((user.email || '').trim().toLowerCase()) ||
@@ -1704,7 +1706,9 @@ export default function App() {
                           : 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
                       }`}
                     >
-                      {canCreateLab
+                      {isAdmin
+                        ? 'Admin (All Labs)'
+                        : canCreateLab
                         ? 'Lab Creator'
                         : isAssignedStaff
                         ? 'Assigned Staff'
