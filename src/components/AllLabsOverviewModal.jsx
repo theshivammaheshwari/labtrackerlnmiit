@@ -204,7 +204,7 @@ export default function AllLabsOverviewModal({
               </div>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-              <span className="text-[11px] font-semibold uppercase text-slate-400">Stock Value (Incl. GST)</span>
+              <span className="text-[11px] font-semibold uppercase text-slate-400">Total Stock Value</span>
               <div className="mt-1 text-xl font-bold font-mono text-[#1F2533]">
                 ₹{Math.round(totals.inventoryValue).toLocaleString('en-IN')}
               </div>

@@ -64,6 +64,7 @@ export default function InventoryPanel({
   const [kitModalOpen, setKitModalOpen] = useState(false);
   const [editingLocId, setEditingLocId] = useState(null);
   const [editingLocVal, setEditingLocVal] = useState('');
+  const [selectedIds, setSelectedIds] = useState([]);
   const excelInputRef = useRef(null);
 
   // Item form state
@@ -76,8 +77,7 @@ export default function InventoryPanel({
   const [formPurchaseDate, setFormPurchaseDate] = useState('');
   const [formBillNo, setFormBillNo] = useState('');
   const [formVendor, setFormVendor] = useState('');
-  const [formUnitPrice, setFormUnitPrice] = useState('');
-  const [formGstPercent, setFormGstPercent] = useState('18');
+  const [formTotalPrice, setFormTotalPrice] = useState('');
 
   // Issue form state
   const [borrowerName, setBorrowerName] = useState('');
@@ -156,8 +156,7 @@ export default function InventoryPanel({
     setFormPurchaseDate(new Date().toISOString().slice(0, 10));
     setFormBillNo('');
     setFormVendor('');
-    setFormUnitPrice('');
-    setFormGstPercent('18');
+    setFormTotalPrice('');
     setItemModal({ open: true, item: null });
   };
 
@@ -171,8 +170,8 @@ export default function InventoryPanel({
     setFormPurchaseDate(item.purchaseDate || '');
     setFormBillNo(item.billNo || '');
     setFormVendor(item.vendor || '');
-    setFormUnitPrice(item.unitPrice ?? '');
-    setFormGstPercent(item.gstPercent ?? '18');
+    const { grandTotal } = computeItemPricing(item);
+    setFormTotalPrice(grandTotal > 0 ? String(grandTotal) : '');
     setItemModal({ open: true, item });
   };
 
@@ -181,8 +180,8 @@ export default function InventoryPanel({
     if (!canEdit || !formName.trim()) return;
     const total = Math.max(0, Number(formTotal) || 0);
     const damaged = Math.min(total, Math.max(0, Number(formDamaged) || 0));
-    const unitPrice = Math.max(0, parseFloat(formUnitPrice) || 0);
-    const gstPercent = Math.max(0, parseFloat(formGstPercent) || 0);
+    const totalPrice = Math.max(0, parseFloat(formTotalPrice) || 0);
+    const unitPrice = total > 0 ? totalPrice / total : 0;
     const now = new Date().toISOString();
 
     const payload = {
@@ -195,8 +194,8 @@ export default function InventoryPanel({
       purchaseDate: formPurchaseDate || '',
       billNo: formBillNo.trim(),
       vendor: formVendor.trim(),
+      totalPrice,
       unitPrice,
-      gstPercent,
       updatedAt: now,
     };
 
@@ -223,8 +222,21 @@ export default function InventoryPanel({
     if (!canEdit) return;
     if (!window.confirm(`Delete "${item.name}" from inventory?`)) return;
     const nextInventory = inventory.filter((it) => it.id !== item.id);
+    setSelectedIds((prev) => prev.filter((id) => id !== item.id));
     onSaveInventory(nextInventory, loans);
     onToast(`Removed "${item.name}".`);
+  };
+
+  const handleDeleteSelected = () => {
+    if (!canEdit || selectedIds.length === 0) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected component(s) from inventory?`)) {
+      return;
+    }
+    const delSet = new Set(selectedIds);
+    const nextInventory = inventory.filter((it) => !delSet.has(it.id));
+    setSelectedIds([]);
+    onSaveInventory(nextInventory, loans);
+    onToast(`Deleted ${delSet.size} component(s).`);
   };
 
   const handleQuickAdjust = (item, field, delta) => {
@@ -477,9 +489,29 @@ export default function InventoryPanel({
     if (!file || !canEdit) return;
     try {
       const items = parseInventoryExcel(await file.arrayBuffer());
-      const nextInventory = [...items, ...inventory];
+      const nextInventory = [...inventory];
+      let updatedCount = 0;
+      let addedCount = 0;
+
+      for (const incoming of items) {
+        const keyName = incoming.name.trim().toLowerCase();
+        const keyType = incoming.itemType || 'Non-Consumable';
+        const idx = nextInventory.findIndex(
+          (ex) =>
+            (ex.name || '').trim().toLowerCase() === keyName &&
+            (ex.itemType || 'Non-Consumable') === keyType
+        );
+        if (idx >= 0) {
+          nextInventory[idx] = { ...incoming, id: nextInventory[idx].id };
+          updatedCount++;
+        } else {
+          nextInventory.unshift(incoming);
+          addedCount++;
+        }
+      }
+
       onSaveInventory(nextInventory, loans);
-      onToast(`Imported ${items.length} IoT/Lab component(s)!`);
+      onToast(`Imported ${items.length} item(s): ${updatedCount} updated, ${addedCount} added!`);
     } catch (err) {
       console.error('Inventory Excel error:', err);
       onToast(err?.message || 'Could not parse Excel file.');
@@ -583,6 +615,16 @@ export default function InventoryPanel({
                   <Plus className="w-4 h-4" />
                   Add Component
                 </button>
+                {selectedIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteSelected}
+                    className="px-3 py-2 rounded-lg border border-rose-300 bg-[#FFF0F3] hover:bg-rose-100 text-xs font-semibold text-[#D91B42] flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete Selected ({selectedIds.length})
+                  </button>
+                )}
                 {kitCart.length > 0 && (
                   <button
                     type="button"
@@ -794,6 +836,26 @@ export default function InventoryPanel({
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-[#333545] text-white text-[11px] uppercase tracking-wider">
+                    {canEdit && (
+                      <th className="py-2.5 px-2.5 border-r border-white/10 text-center w-9">
+                        <input
+                          type="checkbox"
+                          checked={
+                            filteredItems.length > 0 &&
+                            filteredItems.every((it) => selectedIds.includes(it.id))
+                          }
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedIds(filteredItems.map((it) => it.id));
+                            } else {
+                              setSelectedIds([]);
+                            }
+                          }}
+                          className="rounded border-slate-300 accent-[#F84464]"
+                          title="Select all visible items"
+                        />
+                      </th>
+                    )}
                     <th className="py-2.5 px-3 border-r border-white/10 text-center w-10">#</th>
                     <th className="py-2.5 px-3 border-r border-white/10">Component Name</th>
                     <th className="py-2.5 px-3 border-r border-white/10">Type</th>
@@ -804,7 +866,7 @@ export default function InventoryPanel({
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Available</th>
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Issued</th>
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Damaged</th>
-                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Total (Incl. GST)</th>
+                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Total Price</th>
                     {(canEdit || user) && <th className="py-2.5 px-3 text-center">Actions</th>}
                   </tr>
                 </thead>
@@ -814,16 +876,37 @@ export default function InventoryPanel({
                     const damaged = Number(item.damagedQty) || 0;
                     const total = Number(item.totalQty) || 0;
                     const avail = Math.max(0, total - damaged - issued);
-                    const { unitPrice, gstPercent, grandTotal } = computeItemPricing(item);
+                    const { unitPrice, grandTotal } = computeItemPricing(item);
                     const iType = item.itemType || 'Non-Consumable';
+                    const isChecked = selectedIds.includes(item.id);
 
                     return (
                       <tr
                         key={item.id}
                         className={`${
-                          idx % 2 === 0 ? 'bg-white' : 'bg-[#F5F5FA]/70'
+                          isChecked
+                            ? 'bg-[#FFF0F3]/60'
+                            : idx % 2 === 0
+                            ? 'bg-white'
+                            : 'bg-[#F5F5FA]/70'
                         } hover:bg-[#FFF0F3]/40 transition-colors`}
                       >
+                        {canEdit && (
+                          <td className="py-2.5 px-2.5 border-r border-slate-200 text-center">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() =>
+                                setSelectedIds((prev) =>
+                                  prev.includes(item.id)
+                                    ? prev.filter((x) => x !== item.id)
+                                    : [...prev, item.id]
+                                )
+                              }
+                              className="rounded border-slate-300 accent-[#F84464]"
+                            />
+                          </td>
+                        )}
                         <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-slate-400">
                           {idx + 1}
                         </td>
@@ -953,7 +1036,7 @@ export default function InventoryPanel({
                             <div>
                               <div className="font-bold text-[#1F2533]">₹{grandTotal.toFixed(0)}</div>
                               <div className="text-[10px] text-slate-400">
-                                ₹{unitPrice} + {gstPercent}% GST
+                                ₹{unitPrice.toFixed(2)} / unit
                               </div>
                             </div>
                           ) : (
@@ -1462,51 +1545,32 @@ export default function InventoryPanel({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                    Unit Price (₹ Excl. GST)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={formUnitPrice}
-                    onChange={(e) => setFormUnitPrice(e.target.value)}
-                    placeholder="e.g. 420"
-                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                    GST (%)
-                  </label>
-                  <select
-                    value={formGstPercent}
-                    onChange={(e) => setFormGstPercent(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
-                  >
-                    {['0', '5', '12', '18', '28'].map((g) => (
-                      <option key={g} value={g}>
-                        {g}% GST
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Total Price (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={formTotalPrice}
+                  onChange={(e) => setFormTotalPrice(e.target.value)}
+                  placeholder="e.g. 10500"
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                />
               </div>
 
-              {(parseFloat(formUnitPrice) || 0) > 0 && (
+              {(parseFloat(formTotalPrice) || 0) > 0 && (
                 <div className="rounded-lg bg-emerald-50 border border-[#1EA83C]/30 px-3.5 py-2 text-xs flex items-center justify-between">
                   <span className="text-slate-600">
-                    Total Incl. GST ({formGstPercent}%):
+                    Auto-calculated Unit Price:
                   </span>
                   <strong className="font-mono text-[#1EA83C] text-sm">
                     ₹
-                    {(
-                      (Number(formTotal) || 0) *
-                      (parseFloat(formUnitPrice) || 0) *
-                      (1 + (parseFloat(formGstPercent) || 0) / 100)
-                    ).toFixed(2)}
+                    {Number(formTotal) > 0
+                      ? ((parseFloat(formTotalPrice) || 0) / Number(formTotal)).toFixed(2)
+                      : '0.00'}{' '}
+                    / unit
                   </strong>
                 </div>
               )}

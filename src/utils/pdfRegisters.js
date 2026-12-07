@@ -207,19 +207,19 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
     `S.No. ${info.start} – ${info.end}`,
   ]);
 
-  y = addIndexSection(doc, y, 'INDEX (Category-Wise Summary & Valuation Incl. GST)', indexRows);
+  y = addIndexSection(doc, y, 'INDEX (Category-Wise Summary & Valuation)', indexRows);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(31, 37, 51);
-  doc.text(`STOCK REGISTER ENTRIES (Grand Total Value Incl. GST: Rs. ${grandTotalAll.toFixed(2)})`, 14, y);
+  doc.text(`STOCK REGISTER ENTRIES (Grand Total Value: Rs. ${grandTotalAll.toFixed(2)})`, 14, y);
 
   const rows = sorted.map((item, idx) => {
     const total = Number(item.totalQty) || 0;
     const damaged = Number(item.damagedQty) || 0;
     const issued = issuedMap[item.id] || 0;
     const avail = Math.max(0, total - damaged - issued);
-    const { unitPrice, gstPercent, grandTotal } = computeItemPricing(item);
+    const { unitPrice, grandTotal } = computeItemPricing(item);
     return [
       idx + 1,
       item.purchaseDate || (item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '—'),
@@ -229,8 +229,7 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
       item.vendor || '—',
       total,
       avail,
-      unitPrice > 0 ? `Rs.${unitPrice.toFixed(0)}` : '—',
-      gstPercent > 0 ? `${gstPercent}%` : '0%',
+      unitPrice > 0 ? `Rs.${unitPrice.toFixed(2)}` : '—',
       grandTotal > 0 ? `Rs.${grandTotal.toFixed(2)}` : '—',
       '',
     ];
@@ -239,7 +238,7 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
   autoTable(doc, {
     startY: y + 3,
     head: [
-      ['S.No.', 'Purchase Date', 'Bill No', 'Component / Item', 'Type', 'Vendor', 'Qty', 'Bal.', 'Unit Price', 'GST', 'Total (Incl. GST)', 'Sign'],
+      ['S.No.', 'Purchase Date', 'Bill No', 'Component / Item', 'Type', 'Vendor', 'Qty', 'Bal.', 'Unit Price', 'Total Price', 'Sign'],
     ],
     body: rows,
     theme: 'grid',
@@ -250,10 +249,9 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
       0: { halign: 'center', cellWidth: 10 },
       6: { halign: 'right', cellWidth: 11 },
       7: { halign: 'right', cellWidth: 11, fontStyle: 'bold' },
-      8: { halign: 'right', cellWidth: 18 },
-      9: { halign: 'right', cellWidth: 11 },
-      10: { halign: 'right', cellWidth: 24, fontStyle: 'bold' },
-      11: { cellWidth: 18 },
+      8: { halign: 'right', cellWidth: 20 },
+      9: { halign: 'right', cellWidth: 24, fontStyle: 'bold' },
+      10: { cellWidth: 18 },
     },
     margin: { left: 14, right: 14, bottom: 22 },
   });
