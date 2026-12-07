@@ -1075,9 +1075,19 @@ export function parseSlotTo24h(slotLabel) {
   };
 }
 
+export function toMinutes(hhmm) {
+  const m = String(hhmm || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
 export function timesOverlap(startA, endA, startB, endB) {
-  if (!startA || !endA || !startB || !endB) return false;
-  return startA < endB && startB < endA;
+  const a1 = toMinutes(startA);
+  const a2 = toMinutes(endA);
+  const b1 = toMinutes(startB);
+  const b2 = toMinutes(endB);
+  if (a1 === null || a2 === null || b1 === null || b2 === null) return false;
+  return a1 < b2 && b1 < a2;
 }
 
 export function getLabTimetableEntries(lab) {

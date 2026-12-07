@@ -84,7 +84,7 @@ export default function LabBookingModal({
   const [studentCount, setStudentCount] = useState(1);
   const [notes, setNotes] = useState('');
   const [slotPickerOpen, setSlotPickerOpen] = useState(false);
-  const [showWeeklyTt, setShowWeeklyTt] = useState(false);
+  const [showWeeklyTt, setShowWeeklyTt] = useState(true);
   const [customStart, setCustomStart] = useState('14:00');
   const [customEnd, setCustomEnd] = useState('16:00');
 
@@ -345,6 +345,38 @@ export default function LabBookingModal({
                           Hide Timetable
                         </button>
                       </div>
+
+                      {(() => {
+                        const dayClasses = ttEntries.filter(
+                          (e) => e.day === selectedDay && isEntryActiveOnDate(e, date)
+                        );
+                        const dayBookings = bookings.filter(
+                          (b) =>
+                            (b.status === 'approved' || b.status === 'pending') &&
+                            b.date === date
+                        );
+                        return (
+                          <div className="text-[11px] text-slate-600 bg-white rounded-lg border border-slate-200 px-3 py-1.5 flex flex-wrap gap-x-4 gap-y-1">
+                            <span>
+                              <strong>{selectedDay} Classes:</strong>{' '}
+                              {dayClasses.length > 0
+                                ? dayClasses
+                                    .map(
+                                      (c) =>
+                                        `${c.course} (${formatTime12h(c.startTime)}–${formatTime12h(c.endTime)})`
+                                    )
+                                    .join(', ')
+                                : 'None'}
+                            </span>
+                            {dayBookings.length > 0 && (
+                              <span className="text-amber-700">
+                                <strong>Booked on {date}:</strong>{' '}
+                                {dayBookings.map((b) => b.timeSlot).join(', ')}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                         {QUICK_SLOTS.map((qs) => {
