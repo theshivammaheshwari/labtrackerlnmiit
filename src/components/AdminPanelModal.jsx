@@ -1,5 +1,18 @@
-import React, { useState } from 'react';
-import { X, Shield, Plus, Trash2, LogOut, Lock, UserCheck, BadgeCheck, CheckCircle2, XCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  X,
+  Shield,
+  Plus,
+  Trash2,
+  LogOut,
+  Lock,
+  UserCheck,
+  BadgeCheck,
+  CheckCircle2,
+  XCircle,
+  ArrowRightLeft,
+  Users,
+} from 'lucide-react';
 
 export const DEFAULT_ALLOWED_EMAILS = [
   'smaheshwari@lnmiit.ac.in',
@@ -31,6 +44,7 @@ export default function AdminPanelModal({
   allowedEmails = [],
   verifiedFacultyEmails = [],
   facultyRequests = [],
+  labs = [],
   onClose,
   onAdminLogin,
   onAdminLogout,
@@ -39,6 +53,8 @@ export default function AdminPanelModal({
   onRejectFaculty,
   onAddVerifiedFaculty,
   onRemoveVerifiedFaculty,
+  onTransferLabOwnership,
+  onUpdateLabStaff,
   onToast,
 }) {
   const [username, setUsername] = useState('');
@@ -46,11 +62,26 @@ export default function AdminPanelModal({
   const [error, setError] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newFacultyEmail, setNewFacultyEmail] = useState('');
-  const [adminTab, setAdminTab] = useState('creators'); // 'creators' | 'faculty'
+  const [adminTab, setAdminTab] = useState('creators'); // 'creators' | 'faculty' | 'labs'
+  const [targetLabId, setTargetLabId] = useState('');
+  const [newOwnerEmail, setNewOwnerEmail] = useState('');
+  const [newOwnerName, setNewOwnerName] = useState('');
+  const [newOwnerPhone, setNewOwnerPhone] = useState('');
+  const [newStaffEmail, setNewStaffEmail] = useState('');
+
+  useEffect(() => {
+    if (labs.length > 0 && !labs.some((l) => l.id === targetLabId)) {
+      setTargetLabId(labs[0].id);
+    }
+  }, [labs, targetLabId]);
 
   if (!open) return null;
 
   const pendingFaculty = facultyRequests.filter((r) => r.status === 'pending');
+  const selectedTargetLab = labs.find((l) => l.id === targetLabId) || null;
+  const assignedStaff = Array.isArray(selectedTargetLab?.assignedStaffEmails)
+    ? selectedTargetLab.assignedStaffEmails
+    : [];
 
   const handleLoginSubmit = (e) => {
     e.preventDefault();
@@ -203,6 +234,18 @@ export default function AdminPanelModal({
                   </span>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab('labs')}
+                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 transition-colors ${
+                  adminTab === 'labs'
+                    ? 'border-[#F84464] text-[#F84464] bg-white'
+                    : 'border-transparent text-slate-500 hover:text-[#1F2533]'
+                }`}
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5" />
+                <span>Lab Handover &amp; Staff ({labs.length})</span>
+              </button>
             </div>
 
             {adminTab === 'creators' ? (
@@ -251,7 +294,7 @@ export default function AdminPanelModal({
                   ))}
                 </div>
               </>
-            ) : (
+            ) : adminTab === 'faculty' ? (
               <>
                 <form
                   onSubmit={(e) => {
@@ -337,7 +380,7 @@ export default function AdminPanelModal({
                     </h3>
                     {verifiedFacultyEmails.length === 0 ? (
                       <p className="text-xs text-slate-400">No verified faculty yet.</p>
-                    ) : (
+                    ) : adminTab === 'faculty' ? (
                       verifiedFacultyEmails.map((email, idx) => (
                         <div
                           key={email}
@@ -362,6 +405,176 @@ export default function AdminPanelModal({
                   </div>
                 </div>
               </>
+            ) : (
+              <div className="flex-1 overflow-y-auto p-5 space-y-5">
+                {labs.length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center py-6">No labs created yet.</p>
+                ) : (
+                  <>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Select Lab to Manage
+                      </label>
+                      <select
+                        value={targetLabId}
+                        onChange={(e) => setTargetLabId(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-xs font-semibold text-[#1F2533]"
+                      >
+                        {labs.map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {l.name} ({l.department || 'LNMIIT'}) — Owner: {l.ownerEmail || l.ownerName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {selectedTargetLab && (
+                      <>
+                        {/* Transfer Ownership */}
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const cleaned = newOwnerEmail.trim().toLowerCase();
+                            if (!cleaned || !cleaned.endsWith('@lnmiit.ac.in')) {
+                              onToast('Only @lnmiit.ac.in email addresses can own a lab.');
+                              return;
+                            }
+                            if (
+                              !window.confirm(
+                                `Transfer "${selectedTargetLab.name}" ownership to ${cleaned}? Purane creator ka edit access hat jayega.`
+                              )
+                            ) {
+                              return;
+                            }
+                            onTransferLabOwnership &&
+                              onTransferLabOwnership(selectedTargetLab, {
+                                ownerEmail: cleaned,
+                                ownerName: newOwnerName.trim(),
+                                ownerPhone: newOwnerPhone.trim(),
+                              });
+                            setNewOwnerEmail('');
+                            setNewOwnerName('');
+                            setNewOwnerPhone('');
+                          }}
+                          className="rounded-xl border border-slate-200 bg-[#F5F5FA] p-4 space-y-3"
+                        >
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-xs font-bold text-[#1F2533] flex items-center gap-1.5">
+                              <ArrowRightLeft className="w-4 h-4 text-[#F84464]" />
+                              Switch / Transfer Lab Creator
+                            </h3>
+                            <span className="text-[11px] text-slate-500">
+                              Current: <strong>{selectedTargetLab.ownerEmail || 'N/A'}</strong>
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input
+                              type="email"
+                              required
+                              value={newOwnerEmail}
+                              onChange={(e) => setNewOwnerEmail(e.target.value)}
+                              placeholder="New Creator @lnmiit.ac.in *"
+                              className="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#1F2533]"
+                            />
+                            <input
+                              type="text"
+                              value={newOwnerName}
+                              onChange={(e) => setNewOwnerName(e.target.value)}
+                              placeholder="New In-Charge Name (optional)"
+                              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#1F2533]"
+                            />
+                            <input
+                              type="tel"
+                              value={newOwnerPhone}
+                              onChange={(e) => setNewOwnerPhone(e.target.value)}
+                              placeholder="New Phone (optional)"
+                              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-[#1F2533]"
+                            />
+                          </div>
+                          <button
+                            type="submit"
+                            className="w-full py-2 rounded-lg bg-[#333545] hover:bg-[#F84464] text-xs font-semibold text-white transition-colors"
+                          >
+                            Transfer Lab Ownership
+                          </button>
+                        </form>
+
+                        {/* Assign Staff to Lab */}
+                        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                          <h3 className="text-xs font-bold text-[#1F2533] flex items-center gap-1.5">
+                            <Users className="w-4 h-4 text-[#1EA83C]" />
+                            Assign Staff to {selectedTargetLab.name} ({assignedStaff.length})
+                          </h3>
+                          <p className="text-[11px] text-slate-500">
+                            Assigned staff is lab ka Floor Map, Inventory, Issue Reports aur Bookings manage kar sakte hain.
+                          </p>
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const cleaned = newStaffEmail.trim().toLowerCase();
+                              if (!cleaned || !cleaned.endsWith('@lnmiit.ac.in')) {
+                                onToast('Only @lnmiit.ac.in email addresses can be assigned.');
+                                return;
+                              }
+                              if (assignedStaff.includes(cleaned)) {
+                                onToast('This staff member is already assigned to this lab.');
+                                return;
+                              }
+                              onUpdateLabStaff &&
+                                onUpdateLabStaff(selectedTargetLab, [...assignedStaff, cleaned]);
+                              setNewStaffEmail('');
+                            }}
+                            className="flex gap-2"
+                          >
+                            <input
+                              type="email"
+                              required
+                              value={newStaffEmail}
+                              onChange={(e) => setNewStaffEmail(e.target.value)}
+                              placeholder="Staff @lnmiit.ac.in email..."
+                              className="flex-1 rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-xs text-[#1F2533]"
+                            />
+                            <button
+                              type="submit"
+                              className="px-3.5 py-2 rounded-lg bg-[#1EA83C] hover:bg-emerald-700 text-xs font-semibold text-white flex items-center gap-1 shrink-0"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              Assign
+                            </button>
+                          </form>
+
+                          {assignedStaff.length > 0 && (
+                            <div className="space-y-1.5">
+                              {assignedStaff.map((email) => (
+                                <div
+                                  key={email}
+                                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-[#F5F5FA] px-3 py-2 text-xs"
+                                >
+                                  <span className="font-semibold text-[#1F2533] truncate">{email}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateLabStaff &&
+                                      onUpdateLabStaff(
+                                        selectedTargetLab,
+                                        assignedStaff.filter((x) => x !== email)
+                                      )
+                                    }
+                                    className="p-1 rounded text-slate-400 hover:text-[#D91B42] hover:bg-[#FFF0F3]"
+                                    title="Remove assigned staff"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
             )}
 
             <div className="flex items-center justify-between px-6 py-3.5 border-t border-slate-200 bg-slate-50 shrink-0">

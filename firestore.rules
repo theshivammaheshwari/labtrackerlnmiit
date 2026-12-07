@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isLnmiitUser() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email.matches('.*@lnmiit\\.ac\\.in$');
+    }
+
+    // Public lab status & floor maps; writes require @lnmiit.ac.in sign-in
+    match /labs/{labId} {
+      allow read: if true;
+      allow create, update, delete: if isLnmiitUser();
+
+      match /privateNotes/{noteId} {
+        allow read, write: if isLnmiitUser();
+      }
+
+      match /requests/{reqId} {
+        allow read, create, update: if isLnmiitUser();
+      }
+
+      match /issueReports/{repId} {
+        allow read, create, update: if isLnmiitUser();
+      }
+
+      match /bookings/{bookingId} {
+        allow read, create, update: if isLnmiitUser();
+      }
+    }
+
+    // User profiles (for auto-fill & verified faculty/staff flag)
+    match /users/{userId} {
+      allow read: if isLnmiitUser();
+      allow write: if isLnmiitUser() && (request.auth.uid == userId || request.resource.data.keys().hasOnly(['facultyVerified']));
+    }
+
+    // Faculty & Staff verification requests
+    match /facultyRequests/{userId} {
+      allow read, create, update: if isLnmiitUser();
+    }
+
+    // Config docs (allowedUsers, verifiedFaculty)
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isLnmiitUser();
+    }
+  }
+}

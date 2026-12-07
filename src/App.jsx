@@ -504,7 +504,21 @@ export default function App() {
   const unitPlural = LAB_TYPES[labType]?.pluralLabel || 'PCs';
   const totalPcs = selectedLab?.totalPcs || DEFAULT_TOTAL_PCS;
   const canCreateLab = Boolean(user && isAuthorizedCreator(user.email));
-  const canEdit = Boolean(user && selectedLab && canCreateLab && user.uid === selectedLab.ownerUid);
+  const userEmailLower = (user?.email || '').trim().toLowerCase();
+  const isLabOwner = Boolean(
+    user &&
+      selectedLab &&
+      (user.uid === selectedLab.ownerUid ||
+        (userEmailLower && userEmailLower === (selectedLab.ownerEmail || '').trim().toLowerCase()))
+  );
+  const isAssignedStaff = Boolean(
+    user &&
+      selectedLab &&
+      Array.isArray(selectedLab.assignedStaffEmails) &&
+      userEmailLower &&
+      selectedLab.assignedStaffEmails.map((e) => String(e).trim().toLowerCase()).includes(userEmailLower)
+  );
+  const canEdit = Boolean(user && selectedLab && ((canCreateLab && isLabOwner) || isAssignedStaff));
   const isVerifiedFaculty = Boolean(
     user &&
       (verifiedFacultyEmails.includes((user.email || '').trim().toLowerCase()) ||
@@ -1696,6 +1710,8 @@ export default function App() {
                     >
                       {canCreateLab
                         ? 'Lab Creator'
+                        : isAssignedStaff
+                        ? 'Assigned Staff'
                         : isVerifiedFaculty
                         ? `Verified ${userProfile?.role === 'Staff' ? 'Staff' : 'Faculty'} ✓`
                         : 'Student / Faculty'}
@@ -2900,6 +2916,7 @@ export default function App() {
         allowedEmails={allowedEmails}
         verifiedFacultyEmails={verifiedFacultyEmails}
         facultyRequests={facultyRequests}
+        labs={labs}
         onClose={() => setAdminOpen(false)}
         onAdminLogin={() => {
           setIsAdmin(true);
@@ -2980,6 +2997,39 @@ export default function App() {
             showToast(`Removed ${email} from verified faculty.`);
           } catch (err) {
             console.error('Remove verified faculty error:', err);
+          }
+        }}
+        onTransferLabOwnership={async (lab, { ownerEmail, ownerName, ownerPhone }) => {
+          try {
+            if (!allowedEmails.includes(ownerEmail)) {
+              await setDoc(doc(db, 'config', 'allowedUsers'), {
+                emails: [...allowedEmails, ownerEmail],
+                updatedAt: new Date().toISOString(),
+              });
+            }
+            await updateDoc(doc(db, 'labs', lab.id), {
+              ownerEmail,
+              ownerUid: '',
+              ...(ownerName ? { ownerName } : {}),
+              ...(ownerPhone ? { ownerPhone } : {}),
+              updatedAt: new Date().toISOString(),
+            });
+            showToast(`Transferred "${lab.name}" to ${ownerEmail}!`);
+          } catch (err) {
+            console.error('Transfer lab ownership error:', err);
+            showToast('Could not transfer lab ownership.');
+          }
+        }}
+        onUpdateLabStaff={async (lab, nextStaffEmails) => {
+          try {
+            await updateDoc(doc(db, 'labs', lab.id), {
+              assignedStaffEmails: nextStaffEmails,
+              updatedAt: new Date().toISOString(),
+            });
+            showToast(`Updated assigned staff for "${lab.name}" (${nextStaffEmails.length}).`);
+          } catch (err) {
+            console.error('Update lab staff error:', err);
+            showToast('Could not update assigned staff.');
           }
         }}
         onToast={showToast}
