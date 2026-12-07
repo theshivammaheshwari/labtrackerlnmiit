@@ -3041,6 +3041,18 @@ export default function App() {
             showToast('Could not update assigned staff.');
           }
         }}
+        onSaveTimetable={async (lab, nextTimetable) => {
+          try {
+            await updateDoc(doc(db, 'labs', lab.id), {
+              timetable: nextTimetable,
+              updatedAt: new Date().toISOString(),
+            });
+            showToast(`Timetable saved for "${lab.name}"!`);
+          } catch (err) {
+            console.error('Save timetable error:', err);
+            showToast('Could not save timetable.');
+          }
+        }}
         onToast={showToast}
       />
 
