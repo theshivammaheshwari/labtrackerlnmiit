@@ -266,6 +266,10 @@ export default function InventoryPanel({
   };
 
   const openIssueModal = (item) => {
+    if ((item.itemType || 'Non-Consumable') === 'Non-Consumable') {
+      onToast('Non-Consumable items cannot be issued.');
+      return;
+    }
     const issued = issuedMap[item.id] || 0;
     const avail = Math.max(0, (item.totalQty || 0) - (item.damagedQty || 0) - issued);
     if (avail <= 0) {
@@ -331,6 +335,10 @@ export default function InventoryPanel({
 
   const toggleKitItem = (item, avail) => {
     if (!canEdit && !user) return;
+    if ((item.itemType || 'Non-Consumable') === 'Non-Consumable') {
+      onToast('Non-Consumable items cannot be issued.');
+      return;
+    }
     setKitCart((prev) => {
       const exists = prev.some((c) => c.itemId === item.id);
       if (exists) return prev.filter((c) => c.itemId !== item.id);
@@ -955,38 +963,49 @@ export default function InventoryPanel({
                         {(canEdit || user) && (
                           <td className="py-2 px-3">
                             <div className="flex items-center justify-center gap-1.5">
-                              <button
-                                type="button"
-                                disabled={avail <= 0 && !kitCart.some((c) => c.itemId === item.id)}
-                                onClick={() => toggleKitItem(item, avail)}
-                                className={`px-2 py-1 rounded text-[11px] font-semibold border flex items-center gap-1 transition-colors ${
-                                  kitCart.some((c) => c.itemId === item.id)
-                                    ? 'bg-[#333545] text-white border-[#333545]'
-                                    : 'bg-white text-slate-700 border-slate-300 hover:border-[#333545] disabled:opacity-40'
-                                }`}
-                                title="Add/Remove from Project Kit Cart"
-                              >
-                                <ShoppingCart className="w-3 h-3" />
-                                {kitCart.some((c) => c.itemId === item.id) ? 'In Kit' : '+ Kit'}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={avail <= 0}
-                                onClick={() => openIssueModal(item)}
-                                className="px-2.5 py-1 rounded bg-[#F84464] hover:bg-[#E03554] disabled:opacity-40 text-[11px] font-semibold text-white flex items-center gap-1"
-                              >
-                                {canEdit ? (
-                                  <>
-                                    <ArrowUpRight className="w-3 h-3" />
-                                    Issue
-                                  </>
-                                ) : (
-                                  <>
-                                    <Send className="w-3 h-3" />
-                                    Request
-                                  </>
-                                )}
-                              </button>
+                              {(item.itemType || 'Non-Consumable') !== 'Non-Consumable' ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={avail <= 0 && !kitCart.some((c) => c.itemId === item.id)}
+                                    onClick={() => toggleKitItem(item, avail)}
+                                    className={`px-2 py-1 rounded text-[11px] font-semibold border flex items-center gap-1 transition-colors ${
+                                      kitCart.some((c) => c.itemId === item.id)
+                                        ? 'bg-[#333545] text-white border-[#333545]'
+                                        : 'bg-white text-slate-700 border-slate-300 hover:border-[#333545] disabled:opacity-40'
+                                    }`}
+                                    title="Add/Remove from Project Kit Cart"
+                                  >
+                                    <ShoppingCart className="w-3 h-3" />
+                                    {kitCart.some((c) => c.itemId === item.id) ? 'In Kit' : '+ Kit'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={avail <= 0}
+                                    onClick={() => openIssueModal(item)}
+                                    className="px-2.5 py-1 rounded bg-[#F84464] hover:bg-[#E03554] disabled:opacity-40 text-[11px] font-semibold text-white flex items-center gap-1"
+                                  >
+                                    {canEdit ? (
+                                      <>
+                                        <ArrowUpRight className="w-3 h-3" />
+                                        Issue
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Send className="w-3 h-3" />
+                                        Request
+                                      </>
+                                    )}
+                                  </button>
+                                </>
+                              ) : (
+                                <span
+                                  className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-500"
+                                  title="Non-Consumable items cannot be issued"
+                                >
+                                  Non-Issuable
+                                </span>
+                              )}
                               {canEdit && (
                                 <>
                                   <button
