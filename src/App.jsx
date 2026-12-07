@@ -536,7 +536,17 @@ export default function App() {
         userProfile?.facultyVerified)
   );
   const historyMap = selectedLab?.history || {};
-  const reservedHistoryMap = selectedLab?.reservedHistory || {};
+  const reservedHistoryMap = useMemo(() => {
+    const raw = selectedLab?.reservedHistory || {};
+    const cleaned = {};
+    for (const [k, list] of Object.entries(raw)) {
+      const filtered = (Array.isArray(list) ? list : []).filter(
+        (item) => !String(item?.notes || '').startsWith('Auto-allotted for ')
+      );
+      if (filtered.length > 0) cleaned[k] = filtered;
+    }
+    return cleaned;
+  }, [selectedLab?.reservedHistory]);
   const assetsMap = selectedLab?.assets || {};
   const inventoryList = selectedLab?.inventory || [];
   const inventoryLoans = selectedLab?.inventoryLoans || [];
@@ -659,7 +669,11 @@ export default function App() {
       );
       const cleanedRecords = {};
       for (const [k, v] of Object.entries(decoded.records || {})) {
-        if (v && v.notes === 'Released after quiz booking' && (v.status === 'ok' || !v.status)) {
+        if (!v) continue;
+        if (v.notes === 'Released after quiz booking' && (v.status === 'ok' || !v.status)) {
+          continue;
+        }
+        if (v.status === 'reserved' && String(v.notes || '').startsWith('Quiz Booking:')) {
           continue;
         }
         cleanedRecords[k] = v;
@@ -670,26 +684,46 @@ export default function App() {
     }
   }, [selectedLab, totalPcs]);
 
-  // Auto-clean legacy quiz-booking release notes from Firestore once when owner/admin opens the lab
+  // Auto-clean legacy quiz-booking reserved records & reservedHistory from Firestore once when owner/admin opens the lab
   useEffect(() => {
-    if (!canEdit || !selectedLab?.id || !selectedLab.records) return;
-    const raw = selectedLab.records;
-    const hasLegacy = Object.values(raw).some(
-      (v) => v && v.notes === 'Released after quiz booking' && (v.status === 'ok' || !v.status)
+    if (!canEdit || !selectedLab?.id) return;
+    const rawRecs = selectedLab.records || {};
+    const rawResHist = selectedLab.reservedHistory || {};
+
+    const isLegacyRec = (v) =>
+      v &&
+      ((v.notes === 'Released after quiz booking' && (v.status === 'ok' || !v.status)) ||
+        (v.status === 'reserved' && String(v.notes || '').startsWith('Quiz Booking:')));
+
+    const hasLegacyRec = Object.values(rawRecs).some(isLegacyRec);
+    const hasLegacyHist = Object.values(rawResHist).some((list) =>
+      (Array.isArray(list) ? list : []).some((it) =>
+        String(it?.notes || '').startsWith('Auto-allotted for ')
+      )
     );
-    if (!hasLegacy) return;
-    const next = {};
-    for (const [k, v] of Object.entries(raw)) {
-      if (v && v.notes === 'Released after quiz booking' && (v.status === 'ok' || !v.status)) {
-        continue;
+    if (!hasLegacyRec && !hasLegacyHist) return;
+
+    const patch = { updatedAt: new Date().toISOString() };
+    if (hasLegacyRec) {
+      const nextRecs = {};
+      for (const [k, v] of Object.entries(rawRecs)) {
+        if (!isLegacyRec(v)) nextRecs[k] = v;
       }
-      next[k] = v;
+      patch.records = nextRecs;
     }
-    updateDoc(doc(db, 'labs', selectedLab.id), {
-      records: next,
-      updatedAt: new Date().toISOString(),
-    }).catch(() => {});
-  }, [canEdit, selectedLab?.id, selectedLab?.records]);
+    if (hasLegacyHist) {
+      const nextHist = {};
+      for (const [k, list] of Object.entries(rawResHist)) {
+        const filtered = (Array.isArray(list) ? list : []).filter(
+          (it) => !String(it?.notes || '').startsWith('Auto-allotted for ')
+        );
+        if (filtered.length > 0) nextHist[k] = filtered;
+      }
+      patch.reservedHistory = nextHist;
+    }
+
+    updateDoc(doc(db, 'labs', selectedLab.id), patch).catch(() => {});
+  }, [canEdit, selectedLab?.id, selectedLab?.records, selectedLab?.reservedHistory]);
 
   const handleGoogleLogin = async () => {
     try {
