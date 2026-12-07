@@ -992,3 +992,59 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
   const safeName = (lab?.name || 'lab').replace(/\s+/g, '-').toLowerCase();
   XLSX.writeFile(wb, `${safeName}-complete-report.xlsx`);
 }
+
+export function buildQuizStudentsTemplateCsv() {
+  const lines = [
+    ['Roll_No', 'Student_Name'],
+    ['24UCS001', 'Aarav Sharma'],
+    ['24UCS002', 'Diya Patel'],
+    ['24UCS003', 'Rohan Verma'],
+  ];
+  return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
+}
+
+export function parseQuizStudentsExcel(arrayBuffer, maxCount) {
+  const wb = XLSX.read(arrayBuffer, { type: 'array' });
+  const firstSheet = wb.Sheets[wb.SheetNames[0]];
+  if (!firstSheet) throw new Error('Empty workbook');
+  const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error('No rows found in Excel');
+  }
+
+  const normalizeKey = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const students = [];
+
+  for (const row of rows) {
+    const mapped = {};
+    for (const [k, v] of Object.entries(row)) {
+      mapped[normalizeKey(k)] = String(v ?? '').trim();
+    }
+    const rollNo = (
+      mapped.rollno ||
+      mapped.rollnumber ||
+      mapped.roll ||
+      mapped.id ||
+      mapped.studentid ||
+      ''
+    ).toUpperCase();
+    const name =
+      mapped.studentname ||
+      mapped.name ||
+      mapped.student ||
+      mapped.fullname ||
+      '';
+    if (!rollNo) continue;
+    students.push({ rollNo, name });
+  }
+
+  if (students.length === 0) {
+    throw new Error('No valid Roll_No rows found (need a Roll_No column)');
+  }
+  if (maxCount && students.length > maxCount) {
+    throw new Error(
+      `Excel has ${students.length} students, but this booking only allotted ${maxCount} PC(s).`
+    );
+  }
+  return students;
+}

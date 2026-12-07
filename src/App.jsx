@@ -31,6 +31,8 @@ import {
   AlertTriangle,
   QrCode,
   BarChart3,
+  CalendarCheck,
+  BadgeCheck,
 } from 'lucide-react';
 import {
   auth,
@@ -77,6 +79,7 @@ import {
 } from './utils/tracker';
 import { downloadMaintenanceRegisterPdf, downloadQrStickersPdf } from './utils/pdfRegisters';
 import AllLabsOverviewModal from './components/AllLabsOverviewModal';
+import LabBookingModal from './components/LabBookingModal';
 import StatsBar from './components/StatsBar';
 import LayoutToolbar from './components/LayoutToolbar';
 import EditorModal from './components/EditorModal';
@@ -194,6 +197,11 @@ export default function App() {
   const [adminOpen, setAdminOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [allLabsOpen, setAllLabsOpen] = useState(false);
+  const [verifiedFacultyEmails, setVerifiedFacultyEmails] = useState([]);
+  const [facultyRequests, setFacultyRequests] = useState([]);
+  const [myFacultyRequest, setMyFacultyRequest] = useState(null);
+  const [labBookings, setLabBookings] = useState([]);
+  const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const deepLinkHandledRef = useRef(false);
   const fileInputRef = useRef(null);
   const assetInputRef = useRef(null);
@@ -259,6 +267,48 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  // Listen to verified faculty emails & verification requests
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'config', 'verifiedFaculty'),
+      (snap) => {
+        const list = snap.exists() && Array.isArray(snap.data()?.emails)
+          ? snap.data().emails.map((e) => String(e).trim().toLowerCase()).filter(Boolean)
+          : [];
+        setVerifiedFacultyEmails(list);
+      },
+      (err) => console.error('Verified faculty listener error:', err)
+    );
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setMyFacultyRequest(null);
+      return;
+    }
+    const unsub = onSnapshot(
+      doc(db, 'facultyRequests', user.uid),
+      (snap) => setMyFacultyRequest(snap.exists() ? { id: snap.id, ...snap.data() } : null),
+      () => {}
+    );
+    return () => unsub();
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setFacultyRequests([]);
+      return;
+    }
+    const q = query(collection(db, 'facultyRequests'), orderBy('requestedAt', 'desc'));
+    const unsub = onSnapshot(
+      q,
+      (snap) => setFacultyRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Faculty requests listener error:', err)
+    );
+    return () => unsub();
+  }, [isAdmin]);
+
   // Listen to Firebase Auth and enforce @lnmiit.ac.in domain
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
@@ -274,6 +324,48 @@ export default function App() {
     });
     return () => unsub();
   }, []);
+
+  // Listen to verified faculty emails & verification requests
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'config', 'verifiedFaculty'),
+      (snap) => {
+        const list = snap.exists() && Array.isArray(snap.data()?.emails)
+          ? snap.data().emails.map((e) => String(e).trim().toLowerCase()).filter(Boolean)
+          : [];
+        setVerifiedFacultyEmails(list);
+      },
+      (err) => console.error('Verified faculty listener error:', err)
+    );
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setMyFacultyRequest(null);
+      return;
+    }
+    const unsub = onSnapshot(
+      doc(db, 'facultyRequests', user.uid),
+      (snap) => setMyFacultyRequest(snap.exists() ? { id: snap.id, ...snap.data() } : null),
+      () => {}
+    );
+    return () => unsub();
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setFacultyRequests([]);
+      return;
+    }
+    const q = query(collection(db, 'facultyRequests'), orderBy('requestedAt', 'desc'));
+    const unsub = onSnapshot(
+      q,
+      (snap) => setFacultyRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Faculty requests listener error:', err)
+    );
+    return () => unsub();
+  }, [isAdmin]);
 
   // Listen to all labs in Firestore (publicly readable)
   useEffect(() => {
@@ -302,6 +394,48 @@ export default function App() {
     );
     return () => unsub();
   }, []);
+
+  // Listen to verified faculty emails & verification requests
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'config', 'verifiedFaculty'),
+      (snap) => {
+        const list = snap.exists() && Array.isArray(snap.data()?.emails)
+          ? snap.data().emails.map((e) => String(e).trim().toLowerCase()).filter(Boolean)
+          : [];
+        setVerifiedFacultyEmails(list);
+      },
+      (err) => console.error('Verified faculty listener error:', err)
+    );
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setMyFacultyRequest(null);
+      return;
+    }
+    const unsub = onSnapshot(
+      doc(db, 'facultyRequests', user.uid),
+      (snap) => setMyFacultyRequest(snap.exists() ? { id: snap.id, ...snap.data() } : null),
+      () => {}
+    );
+    return () => unsub();
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setFacultyRequests([]);
+      return;
+    }
+    const q = query(collection(db, 'facultyRequests'), orderBy('requestedAt', 'desc'));
+    const unsub = onSnapshot(
+      q,
+      (snap) => setFacultyRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Faculty requests listener error:', err)
+    );
+    return () => unsub();
+  }, [isAdmin]);
 
   useEffect(() => {
     if (selectedLabId) {
@@ -363,6 +497,11 @@ export default function App() {
   const totalPcs = selectedLab?.totalPcs || DEFAULT_TOTAL_PCS;
   const canCreateLab = Boolean(user && isAuthorizedCreator(user.email));
   const canEdit = Boolean(user && selectedLab && canCreateLab && user.uid === selectedLab.ownerUid);
+  const isVerifiedFaculty = Boolean(
+    user &&
+      (verifiedFacultyEmails.includes((user.email || '').trim().toLowerCase()) ||
+        userProfile?.facultyVerified)
+  );
   const historyMap = selectedLab?.history || {};
   const reservedHistoryMap = selectedLab?.reservedHistory || {};
   const assetsMap = selectedLab?.assets || {};
@@ -415,6 +554,28 @@ export default function App() {
     return () => unsub();
   }, [canEdit, selectedLab?.id]);
 
+  // Listen to PC Lab Bookings (all for lab creator, own for faculty)
+  useEffect(() => {
+    if (!user || !selectedLab?.id || labType !== 'computer') {
+      setLabBookings([]);
+      return;
+    }
+    const bookRef = collection(db, 'labs', selectedLab.id, 'bookings');
+    const q = canEdit
+      ? query(bookRef, orderBy('createdAt', 'desc'))
+      : query(bookRef, where('facultyUid', '==', user.uid));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
+        setLabBookings(list);
+      },
+      (err) => console.error('Bookings listener error:', err)
+    );
+    return () => unsub();
+  }, [user, selectedLab?.id, canEdit, labType]);
+
   // Private In-Charge Notes (ONLY fetched when user is the lab owner)
   useEffect(() => {
     if (!canEdit || !selectedLab?.id) {
@@ -435,6 +596,28 @@ export default function App() {
     );
     return () => unsub();
   }, [canEdit, selectedLab?.id]);
+
+  // Listen to PC Lab Bookings (all for lab creator, own for faculty)
+  useEffect(() => {
+    if (!user || !selectedLab?.id || labType !== 'computer') {
+      setLabBookings([]);
+      return;
+    }
+    const bookRef = collection(db, 'labs', selectedLab.id, 'bookings');
+    const q = canEdit
+      ? query(bookRef, orderBy('createdAt', 'desc'))
+      : query(bookRef, where('facultyUid', '==', user.uid));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
+        setLabBookings(list);
+      },
+      (err) => console.error('Bookings listener error:', err)
+    );
+    return () => unsub();
+  }, [user, selectedLab?.id, canEdit, labType]);
 
   const { records, layout } = useMemo(() => {
     if (!selectedLab) {
@@ -1008,6 +1191,174 @@ export default function App() {
     }
   };
 
+  const healthyPcIds = useMemo(() => {
+    const list = [];
+    for (let id = 1; id <= totalPcs; id++) {
+      if ((records[id]?.status || 'ok') === 'ok') list.push(id);
+    }
+    return list;
+  }, [records, totalPcs]);
+
+  const handleSubmitBooking = async (form) => {
+    if (!user || !isVerifiedFaculty || !selectedLab?.id || labType !== 'computer') return;
+    try {
+      const now = new Date().toISOString();
+      await addDoc(collection(db, 'labs', selectedLab.id, 'bookings'), {
+        ...form,
+        facultyUid: user.uid,
+        facultyEmail: user.email || '',
+        facultyName: userProfile?.name || user.displayName || 'Faculty',
+        facultyDept: userProfile?.department || 'LNMIIT',
+        status: 'pending',
+        allottedPcs: [],
+        backupPcs: [],
+        students: [],
+        quizPassword: '',
+        pcsReleased: false,
+        createdAt: now,
+      });
+      showToast('Lab booking request sent to Lab Creator!');
+    } catch (err) {
+      console.error('Submit booking error:', err);
+      showToast('Could not submit booking request.');
+    }
+  };
+
+  const handleApproveBooking = async (booking) => {
+    if (!canEdit || !selectedLab?.id) return;
+    const needed = Number(booking.studentCount) || 1;
+    if (healthyPcIds.length < needed + 5) {
+      showToast(`Need at least ${needed + 5} Healthy PCs (including 5 backup PCs). Currently ${healthyPcIds.length} healthy.`);
+      return;
+    }
+    const allottedPcs = healthyPcIds.slice(0, needed);
+    const backupPcs = healthyPcIds.slice(needed, needed + 5);
+    const now = new Date().toISOString();
+
+    const nextRecords = { ...records };
+    const nextReservedHistory = { ...reservedHistoryMap };
+    for (const id of allottedPcs) {
+      nextRecords[id] = {
+        status: 'reserved',
+        issues: [],
+        notes: `Quiz Booking: ${booking.quizTitle} (${booking.date} · ${booking.timeSlot})`,
+        reservedFor: `${booking.quizTitle} — ${booking.facultyName}`,
+        reservedPurpose: 'Exam Setup',
+        reservedTill: booking.date || '',
+        updated: now,
+        updatedBy: user?.displayName || 'Lab In-Charge',
+      };
+      const prevRes = Array.isArray(nextReservedHistory[id]) ? nextReservedHistory[id] : [];
+      nextReservedHistory[id] = [
+        ...prevRes,
+        {
+          timestamp: now,
+          action: 'Reserved',
+          reservedFor: `${booking.quizTitle} — ${booking.facultyName}`,
+          reservedPurpose: 'Exam Setup',
+          reservedTill: booking.date || '',
+          notes: `Auto-allotted for ${booking.quizTitle}`,
+          personName: user?.displayName || 'Lab In-Charge',
+          department: selectedLab.department || 'LNMIIT',
+        },
+      ];
+    }
+
+    try {
+      await persistLabData(nextRecords, layout, historyMap, assetsMap, nextReservedHistory);
+      await updateDoc(doc(db, 'labs', selectedLab.id, 'bookings', booking.id), {
+        status: 'approved',
+        allottedPcs,
+        backupPcs,
+        pcsReleased: false,
+        approvedAt: now,
+        approvedBy: selectedLab.ownerName || user?.displayName || 'Lab In-Charge',
+      });
+      showToast(`Approved! ${allottedPcs.length} PCs allotted + 5 backup PCs reserved.`);
+    } catch (err) {
+      console.error('Approve booking error:', err);
+      showToast('Could not approve booking.');
+    }
+  };
+
+  const handleRejectBooking = async (booking, reason) => {
+    if (!canEdit || !selectedLab?.id) return;
+    try {
+      await updateDoc(doc(db, 'labs', selectedLab.id, 'bookings', booking.id), {
+        status: 'rejected',
+        rejectReason: reason || '',
+        resolvedAt: new Date().toISOString(),
+      });
+      showToast('Booking request rejected.');
+    } catch (err) {
+      console.error('Reject booking error:', err);
+    }
+  };
+
+  const handleReleaseBookingPcs = async (booking, nextStatus = null) => {
+    if (!selectedLab?.id) return;
+    const allotted = Array.isArray(booking.allottedPcs) ? booking.allottedPcs : [];
+    const now = new Date().toISOString();
+    const nextRecords = { ...records };
+    let changed = false;
+    for (const id of allotted) {
+      if (nextRecords[id]?.status === 'reserved') {
+        nextRecords[id] = {
+          status: 'ok',
+          issues: [],
+          notes: 'Released after quiz booking',
+          updated: now,
+          updatedBy: user?.displayName || 'System',
+        };
+        changed = true;
+      }
+    }
+    try {
+      if (changed) {
+        await persistLabData(nextRecords, layout, historyMap, assetsMap, reservedHistoryMap);
+      }
+      await updateDoc(doc(db, 'labs', selectedLab.id, 'bookings', booking.id), {
+        ...(nextStatus ? { status: nextStatus, withdrawnAt: now } : {}),
+        pcsReleased: true,
+        releasedAt: now,
+      });
+      showToast(nextStatus === 'withdrawn' ? 'Booking withdrawn & PCs released.' : 'Reserved PCs released back to Healthy!');
+    } catch (err) {
+      console.error('Release booking PCs error:', err);
+      showToast('Could not update booking.');
+    }
+  };
+
+  const handleWithdrawBooking = async (booking) => {
+    if (!user || booking.facultyUid !== user.uid || !selectedLab?.id) return;
+    if (booking.status === 'approved' && !booking.pcsReleased) {
+      await handleReleaseBookingPcs(booking, 'withdrawn');
+    } else {
+      try {
+        await updateDoc(doc(db, 'labs', selectedLab.id, 'bookings', booking.id), {
+          status: 'withdrawn',
+          withdrawnAt: new Date().toISOString(),
+        });
+        showToast('Lab booking withdrawn.');
+      } catch (err) {
+        console.error('Withdraw booking error:', err);
+      }
+    }
+  };
+
+  const handleSaveBookingDetails = async (booking, patch) => {
+    if (!selectedLab?.id) return;
+    try {
+      await updateDoc(doc(db, 'labs', selectedLab.id, 'bookings', booking.id), {
+        ...patch,
+        detailsUpdatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error('Save booking details error:', err);
+      showToast('Could not save booking details.');
+    }
+  };
+
   const handleAddExtraUnits = async (addCount) => {
     if (!canEdit || !selectedLab?.id) return;
     const nextTotal = Math.min(180, totalPcs + addCount);
@@ -1273,10 +1624,12 @@ export default function App() {
                       className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
                         canCreateLab
                           ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+                          : isVerifiedFaculty
+                          ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
                           : 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
                       }`}
                     >
-                      {canCreateLab ? 'Lab Creator' : 'Student / Faculty'}
+                      {canCreateLab ? 'Lab Creator' : isVerifiedFaculty ? 'Verified Faculty ✓' : 'Student / Faculty'}
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-300">{user.email}</div>
@@ -1584,6 +1937,22 @@ export default function App() {
                     <QrCode className="w-3.5 h-3.5 text-[#F84464]" />
                     QR Stickers (PDF)
                   </button>
+                  {labType === 'computer' && (
+                    <button
+                      type="button"
+                      onClick={() => setBookingModalOpen(true)}
+                      className="px-3 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition-colors"
+                      title="Book this PC Lab for Quiz / Exam (Verified Faculty only)"
+                    >
+                      <CalendarCheck className="w-3.5 h-3.5 text-[#F84464]" />
+                      <span>Book PC Lab</span>
+                      {canEdit && labBookings.filter((b) => b.status === 'pending').length > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] font-mono leading-none">
+                          {labBookings.filter((b) => b.status === 'pending').length}
+                        </span>
+                      )}
+                    </button>
+                  )}
                   {canEdit && (
                     <>
                       <button
@@ -2366,23 +2735,62 @@ export default function App() {
         open={userProfileOpen}
         user={user}
         profile={userProfile}
+        isVerifiedFaculty={isVerifiedFaculty}
+        facultyRequestStatus={myFacultyRequest?.status || null}
         onClose={() => setUserProfileOpen(false)}
         onSave={async (profileData) => {
           if (!user?.uid) return;
+          const now = new Date().toISOString();
           try {
             await setDoc(
               doc(db, 'users', user.uid),
-              { ...profileData, updatedAt: new Date().toISOString() },
+              { ...profileData, updatedAt: now },
               { merge: true }
             );
+            if (profileData.role === 'Faculty' && !isVerifiedFaculty) {
+              await setDoc(doc(db, 'facultyRequests', user.uid), {
+                uid: user.uid,
+                email: (user.email || '').trim().toLowerCase(),
+                name: profileData.name,
+                department: profileData.department,
+                rollNo: profileData.rollNo,
+                phone: profileData.phone,
+                status: 'pending',
+                requestedAt: now,
+              });
+              showToast('Profile saved & Faculty verification request sent to Admin!');
+            } else {
+              showToast('Profile saved! Details will auto-fill on requests.');
+            }
             setUserProfileOpen(false);
-            showToast('Profile saved! Details will auto-fill on requests.');
           } catch (err) {
             console.error('Save user profile error:', err);
             showToast('Could not save profile. Check Firestore rules.');
           }
         }}
       />
+
+      {labType === 'computer' && (
+        <LabBookingModal
+          open={bookingModalOpen}
+          lab={selectedLab}
+          healthyPcIds={healthyPcIds}
+          user={user}
+          userProfile={userProfile}
+          isVerifiedFaculty={isVerifiedFaculty}
+          canEdit={canEdit}
+          bookings={labBookings}
+          onClose={() => setBookingModalOpen(false)}
+          onOpenProfile={() => setUserProfileOpen(true)}
+          onSubmitBooking={handleSubmitBooking}
+          onApproveBooking={handleApproveBooking}
+          onRejectBooking={handleRejectBooking}
+          onWithdrawBooking={handleWithdrawBooking}
+          onSaveBookingDetails={handleSaveBookingDetails}
+          onReleaseBookingPcs={(b) => handleReleaseBookingPcs(b)}
+          onToast={showToast}
+        />
+      )}
 
       <AllLabsOverviewModal
         open={allLabsOpen}
@@ -2395,6 +2803,8 @@ export default function App() {
         open={adminOpen}
         isAdmin={isAdmin}
         allowedEmails={allowedEmails}
+        verifiedFacultyEmails={verifiedFacultyEmails}
+        facultyRequests={facultyRequests}
         onClose={() => setAdminOpen(false)}
         onAdminLogin={() => {
           setIsAdmin(true);
@@ -2414,6 +2824,67 @@ export default function App() {
           } catch (err) {
             console.error('Save allowed users error:', err);
             showToast('Could not save to Firestore. Check config/allowedUsers rules.');
+          }
+        }}
+        onApproveFaculty={async (req) => {
+          const email = (req.email || '').trim().toLowerCase();
+          const next = verifiedFacultyEmails.includes(email)
+            ? verifiedFacultyEmails
+            : [...verifiedFacultyEmails, email];
+          try {
+            await setDoc(doc(db, 'config', 'verifiedFaculty'), {
+              emails: next,
+              updatedAt: new Date().toISOString(),
+            });
+            await updateDoc(doc(db, 'facultyRequests', req.id), {
+              status: 'approved',
+              resolvedAt: new Date().toISOString(),
+            });
+            if (req.uid) {
+              await setDoc(doc(db, 'users', req.uid), { facultyVerified: true }, { merge: true });
+            }
+            showToast(`Verified ${req.name || email} as Faculty!`);
+          } catch (err) {
+            console.error('Approve faculty error:', err);
+            showToast('Could not approve faculty.');
+          }
+        }}
+        onRejectFaculty={async (req) => {
+          try {
+            await updateDoc(doc(db, 'facultyRequests', req.id), {
+              status: 'rejected',
+              resolvedAt: new Date().toISOString(),
+            });
+            showToast(`Rejected verification for ${req.email}.`);
+          } catch (err) {
+            console.error('Reject faculty error:', err);
+          }
+        }}
+        onAddVerifiedFaculty={async (email) => {
+          if (verifiedFacultyEmails.includes(email)) {
+            showToast('Already verified as Faculty.');
+            return;
+          }
+          try {
+            await setDoc(doc(db, 'config', 'verifiedFaculty'), {
+              emails: [...verifiedFacultyEmails, email],
+              updatedAt: new Date().toISOString(),
+            });
+            showToast(`Verified ${email} as Faculty!`);
+          } catch (err) {
+            console.error('Add verified faculty error:', err);
+            showToast('Could not verify faculty.');
+          }
+        }}
+        onRemoveVerifiedFaculty={async (email) => {
+          try {
+            await setDoc(doc(db, 'config', 'verifiedFaculty'), {
+              emails: verifiedFacultyEmails.filter((e) => e !== email),
+              updatedAt: new Date().toISOString(),
+            });
+            showToast(`Removed ${email} from verified faculty.`);
+          } catch (err) {
+            console.error('Remove verified faculty error:', err);
           }
         }}
         onToast={showToast}

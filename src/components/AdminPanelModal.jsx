@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Shield, Plus, Trash2, LogOut, Lock, UserCheck } from 'lucide-react';
+import { X, Shield, Plus, Trash2, LogOut, Lock, UserCheck, BadgeCheck, CheckCircle2, XCircle } from 'lucide-react';
 
 export const DEFAULT_ALLOWED_EMAILS = [
   'smaheshwari@lnmiit.ac.in',
@@ -29,18 +29,28 @@ export default function AdminPanelModal({
   open,
   isAdmin,
   allowedEmails = [],
+  verifiedFacultyEmails = [],
+  facultyRequests = [],
   onClose,
   onAdminLogin,
   onAdminLogout,
   onSaveEmails,
+  onApproveFaculty,
+  onRejectFaculty,
+  onAddVerifiedFaculty,
+  onRemoveVerifiedFaculty,
   onToast,
 }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [newFacultyEmail, setNewFacultyEmail] = useState('');
+  const [adminTab, setAdminTab] = useState('creators'); // 'creators' | 'faculty'
 
   if (!open) return null;
+
+  const pendingFaculty = facultyRequests.filter((r) => r.status === 'pending');
 
   const handleLoginSubmit = (e) => {
     e.preventDefault();
@@ -165,49 +175,189 @@ export default function AdminPanelModal({
           </form>
         ) : (
           <>
-            <form
-              onSubmit={handleAddEmail}
-              className="p-5 border-b border-slate-200 bg-[#F5F5FA] flex gap-2 shrink-0"
-            >
-              <input
-                type="email"
-                required
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="Add @lnmiit.ac.in email..."
-                className="flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40"
-              />
+            <div className="flex border-b border-slate-200 bg-[#F5F5FA] px-5 pt-2 gap-1.5 shrink-0">
               <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1.5 shrink-0"
+                type="button"
+                onClick={() => setAdminTab('creators')}
+                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors ${
+                  adminTab === 'creators'
+                    ? 'border-[#F84464] text-[#F84464] bg-white'
+                    : 'border-transparent text-slate-500 hover:text-[#1F2533]'
+                }`}
               >
-                <Plus className="w-4 h-4" />
-                Add User
+                Lab Creators ({allowedEmails.length})
               </button>
-            </form>
-
-            <div className="flex-1 overflow-y-auto p-5 space-y-2">
-              {allowedEmails.map((email, idx) => (
-                <div
-                  key={email}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-sm"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="font-mono text-slate-400 w-5">{idx + 1}.</span>
-                    <UserCheck className="w-4 h-4 text-[#1EA83C] shrink-0" />
-                    <span className="font-semibold text-[#1F2533] truncate">{email}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveEmail(email)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#D91B42] hover:bg-[#FFF0F3] shrink-0"
-                    title="Remove authorized email"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
+              <button
+                type="button"
+                onClick={() => setAdminTab('faculty')}
+                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 transition-colors ${
+                  adminTab === 'faculty'
+                    ? 'border-[#F84464] text-[#F84464] bg-white'
+                    : 'border-transparent text-slate-500 hover:text-[#1F2533]'
+                }`}
+              >
+                <span>Faculty Verification ({verifiedFacultyEmails.length})</span>
+                {pendingFaculty.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] font-mono leading-none">
+                    {pendingFaculty.length}
+                  </span>
+                )}
+              </button>
             </div>
+
+            {adminTab === 'creators' ? (
+              <>
+                <form
+                  onSubmit={handleAddEmail}
+                  className="p-5 border-b border-slate-200 bg-[#F5F5FA] flex gap-2 shrink-0"
+                >
+                  <input
+                    type="email"
+                    required
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    placeholder="Add @lnmiit.ac.in email..."
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1.5 shrink-0"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Add User
+                  </button>
+                </form>
+
+                <div className="flex-1 overflow-y-auto p-5 space-y-2">
+                  {allowedEmails.map((email, idx) => (
+                    <div
+                      key={email}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-sm"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-mono text-slate-400 w-5">{idx + 1}.</span>
+                        <UserCheck className="w-4 h-4 text-[#1EA83C] shrink-0" />
+                        <span className="font-semibold text-[#1F2533] truncate">{email}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveEmail(email)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-[#D91B42] hover:bg-[#FFF0F3] shrink-0"
+                        title="Remove authorized email"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const cleaned = newFacultyEmail.trim().toLowerCase();
+                    if (!cleaned || !cleaned.endsWith('@lnmiit.ac.in')) {
+                      onToast('Only @lnmiit.ac.in email addresses can be verified.');
+                      return;
+                    }
+                    onAddVerifiedFaculty && onAddVerifiedFaculty(cleaned);
+                    setNewFacultyEmail('');
+                  }}
+                  className="p-5 border-b border-slate-200 bg-[#F5F5FA] flex gap-2 shrink-0"
+                >
+                  <input
+                    type="email"
+                    required
+                    value={newFacultyEmail}
+                    onChange={(e) => setNewFacultyEmail(e.target.value)}
+                    placeholder="Verify @lnmiit.ac.in faculty email..."
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-[#1EA83C] hover:bg-emerald-700 text-xs font-semibold text-white flex items-center gap-1.5 shrink-0"
+                  >
+                    <BadgeCheck className="w-4 h-4" />
+                    Verify
+                  </button>
+                </form>
+
+                <div className="flex-1 overflow-y-auto p-5 space-y-3">
+                  {pendingFaculty.length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                        Pending Verification Requests ({pendingFaculty.length})
+                      </h3>
+                      {pendingFaculty.map((req) => (
+                        <div
+                          key={req.id}
+                          className="rounded-xl border border-amber-300 bg-amber-50/70 p-3 text-xs space-y-2"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="font-bold text-[#1F2533]">{req.name || 'Faculty'}</div>
+                              <div className="text-slate-600">{req.email}</div>
+                              <div className="text-[11px] text-slate-500">
+                                {req.department || 'LNMIIT'} · ID: {req.rollNo || '—'}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => onApproveFaculty && onApproveFaculty(req)}
+                                className="px-2.5 py-1 rounded-lg bg-[#1EA83C] hover:bg-emerald-700 text-white font-semibold flex items-center gap-1"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onRejectFaculty && onRejectFaculty(req)}
+                                className="px-2 py-1 rounded-lg border border-rose-200 bg-white text-[#D91B42] hover:bg-[#FFF0F3] font-semibold flex items-center gap-1"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                Reject
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Verified Faculty ({verifiedFacultyEmails.length})
+                    </h3>
+                    {verifiedFacultyEmails.length === 0 ? (
+                      <p className="text-xs text-slate-400">No verified faculty yet.</p>
+                    ) : (
+                      verifiedFacultyEmails.map((email, idx) => (
+                        <div
+                          key={email}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-sm"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="font-mono text-slate-400 w-5">{idx + 1}.</span>
+                            <BadgeCheck className="w-4 h-4 text-[#1EA83C] shrink-0" />
+                            <span className="font-semibold text-[#1F2533] truncate">{email}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onRemoveVerifiedFaculty && onRemoveVerifiedFaculty(email)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#D91B42] hover:bg-[#FFF0F3] shrink-0"
+                            title="Revoke verified faculty"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="flex items-center justify-between px-6 py-3.5 border-t border-slate-200 bg-slate-50 shrink-0">
               <button

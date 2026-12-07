@@ -493,3 +493,87 @@ export function downloadQrStickersPdf(
   doc.save(`${safeName}-qr-stickers.pdf`);
   return true;
 }
+
+export function downloadQuizSeatingPdf(lab, booking) {
+  if (!booking) return false;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  let y = addOfficialHeader(doc, 'Quiz / Lab Booking Seating & Attendance Sheet', lab);
+
+  const allotted = Array.isArray(booking.allottedPcs) ? booking.allottedPcs : [];
+  const backup = Array.isArray(booking.backupPcs) ? booking.backupPcs : [];
+  const students = Array.isArray(booking.students) ? booking.students : [];
+
+  // Booking Info Box
+  doc.setDrawColor(203, 213, 225);
+  doc.setFillColor(245, 245, 250);
+  doc.rect(14, y, doc.internal.pageSize.getWidth() - 28, 22, 'FD');
+
+  doc.setFontSize(8.5);
+  doc.setTextColor(31, 37, 51);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Course / Quiz:', 18, y + 6);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`${booking.quizTitle || 'Lab Quiz / Exam'}`, 45, y + 6);
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('Date & Slot:', 120, y + 6);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`${booking.date || '—'} · ${booking.timeSlot || '—'}`, 143, y + 6);
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('Faculty:', 18, y + 12);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`${booking.facultyName || '—'} (${booking.facultyDept || 'LNMIIT'})`, 45, y + 12);
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('Allotted PCs:', 120, y + 12);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`${allotted.length} PC(s)`, 143, y + 12);
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('5 Backup PCs:', 18, y + 18);
+  doc.setFont('helvetica', 'normal');
+  doc.text(
+    backup.length ? backup.map((id) => stationName(id, 'computer')).join(', ') : 'None',
+    45,
+    y + 18
+  );
+
+  y += 27;
+
+  const totalRows = Math.max(students.length, allotted.length);
+  const rows = [];
+  for (let i = 0; i < totalRows; i++) {
+    const st = students[i];
+    const pcId = st?.pcId || allotted[i];
+    rows.push([
+      i + 1,
+      st?.rollNo || '—',
+      st?.name || '—',
+      pcId ? stationName(pcId, 'computer') : '—',
+      '',
+    ]);
+  }
+
+  autoTable(doc, {
+    startY: y,
+    head: [['S.No.', 'Roll No', 'Student Name', 'Allotted PC', 'Student Signature']],
+    body: rows,
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [31, 37, 51] },
+    headStyles: { fillColor: [51, 53, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 14 },
+      1: { fontStyle: 'bold', cellWidth: 32 },
+      3: { halign: 'center', fontStyle: 'bold', cellWidth: 28 },
+      4: { cellWidth: 42 },
+    },
+    margin: { left: 14, right: 14, bottom: 24 },
+  });
+
+  const safeName = (lab?.name || 'lab').replace(/\s+/g, '-').toLowerCase();
+  const safeQuiz = (booking.quizTitle || 'quiz').replace(/\s+/g, '-').toLowerCase();
+  finalizeRegisterPdf(doc, lab, `${safeName}-${safeQuiz}-seating.pdf`);
+  return true;
+}
