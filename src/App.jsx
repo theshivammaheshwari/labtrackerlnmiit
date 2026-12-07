@@ -1393,19 +1393,20 @@ export default function App() {
     let changed = false;
     for (const id of allotted) {
       if (nextRecords[id]?.status === 'reserved') {
-        nextRecords[id] = {
-          status: 'ok',
-          issues: [],
-          notes: 'Released after quiz booking',
-          updated: now,
-          updatedBy: user?.displayName || 'System',
-        };
+        delete nextRecords[id];
         changed = true;
       }
     }
     try {
       if (changed) {
-        await persistLabData(nextRecords, layout, historyMap, assetsMap, reservedHistoryMap);
+        if (canEdit) {
+          await persistLabData(nextRecords, layout, historyMap, assetsMap, reservedHistoryMap);
+        } else {
+          await updateDoc(doc(db, 'labs', selectedLab.id), {
+            records: nextRecords,
+            updatedAt: now,
+          });
+        }
       }
       await updateDoc(doc(db, 'labs', selectedLab.id, 'bookings', booking.id), {
         ...(nextStatus ? { status: nextStatus, withdrawnAt: now } : {}),
