@@ -1325,46 +1325,15 @@ export default function App() {
     const backupPcs = healthyPcIds.slice(needed, needed + 5);
     const now = new Date().toISOString();
 
-    const nextRecords = { ...records };
-    const nextReservedHistory = { ...reservedHistoryMap };
-    for (const id of allottedPcs) {
-      nextRecords[id] = {
-        status: 'reserved',
-        issues: [],
-        notes: `Quiz Booking: ${booking.quizTitle} (${booking.date} · ${booking.timeSlot})`,
-        reservedFor: `${booking.quizTitle} — ${booking.facultyName}`,
-        reservedPurpose: 'Exam Setup',
-        reservedTill: booking.date || '',
-        updated: now,
-        updatedBy: user?.displayName || 'Lab In-Charge',
-      };
-      const prevRes = Array.isArray(nextReservedHistory[id]) ? nextReservedHistory[id] : [];
-      nextReservedHistory[id] = [
-        ...prevRes,
-        {
-          timestamp: now,
-          action: 'Reserved',
-          reservedFor: `${booking.quizTitle} — ${booking.facultyName}`,
-          reservedPurpose: 'Exam Setup',
-          reservedTill: booking.date || '',
-          notes: `Auto-allotted for ${booking.quizTitle}`,
-          personName: user?.displayName || 'Lab In-Charge',
-          department: selectedLab.department || 'LNMIIT',
-        },
-      ];
-    }
-
     try {
-      await persistLabData(nextRecords, layout, historyMap, assetsMap, nextReservedHistory);
       await updateDoc(doc(db, 'labs', selectedLab.id, 'bookings', booking.id), {
         status: 'approved',
         allottedPcs,
         backupPcs,
-        pcsReleased: false,
         approvedAt: now,
         approvedBy: selectedLab.ownerName || user?.displayName || 'Lab In-Charge',
       });
-      showToast(`Approved! ${allottedPcs.length} PCs allotted + 5 backup PCs reserved.`);
+      showToast(`Approved! ${allottedPcs.length} PCs allotted + 5 backup PCs assigned.`);
     } catch (err) {
       console.error('Approve booking error:', err);
       showToast('Could not approve booking.');
@@ -1385,55 +1354,17 @@ export default function App() {
     }
   };
 
-  const handleReleaseBookingPcs = async (booking, nextStatus = null) => {
-    if (!selectedLab?.id) return;
-    const allotted = Array.isArray(booking.allottedPcs) ? booking.allottedPcs : [];
-    const now = new Date().toISOString();
-    const nextRecords = { ...records };
-    let changed = false;
-    for (const id of allotted) {
-      if (nextRecords[id]?.status === 'reserved') {
-        delete nextRecords[id];
-        changed = true;
-      }
-    }
-    try {
-      if (changed) {
-        if (canEdit) {
-          await persistLabData(nextRecords, layout, historyMap, assetsMap, reservedHistoryMap);
-        } else {
-          await updateDoc(doc(db, 'labs', selectedLab.id), {
-            records: nextRecords,
-            updatedAt: now,
-          });
-        }
-      }
-      await updateDoc(doc(db, 'labs', selectedLab.id, 'bookings', booking.id), {
-        ...(nextStatus ? { status: nextStatus, withdrawnAt: now } : {}),
-        pcsReleased: true,
-        releasedAt: now,
-      });
-      showToast(nextStatus === 'withdrawn' ? 'Booking withdrawn & PCs released.' : 'Reserved PCs released back to Healthy!');
-    } catch (err) {
-      console.error('Release booking PCs error:', err);
-      showToast('Could not update booking.');
-    }
-  };
-
   const handleWithdrawBooking = async (booking) => {
     if (!user || booking.facultyUid !== user.uid || !selectedLab?.id) return;
-    if (booking.status === 'approved' && !booking.pcsReleased) {
-      await handleReleaseBookingPcs(booking, 'withdrawn');
-    } else {
-      try {
-        await updateDoc(doc(db, 'labs', selectedLab.id, 'bookings', booking.id), {
-          status: 'withdrawn',
-          withdrawnAt: new Date().toISOString(),
-        });
-        showToast('Lab booking withdrawn.');
-      } catch (err) {
-        console.error('Withdraw booking error:', err);
-      }
+    try {
+      await updateDoc(doc(db, 'labs', selectedLab.id, 'bookings', booking.id), {
+        status: 'withdrawn',
+        withdrawnAt: new Date().toISOString(),
+      });
+      showToast('Lab booking withdrawn.');
+    } catch (err) {
+      console.error('Withdraw booking error:', err);
+      showToast('Could not withdraw booking.');
     }
   };
 
@@ -2921,7 +2852,6 @@ export default function App() {
           onRejectBooking={handleRejectBooking}
           onWithdrawBooking={handleWithdrawBooking}
           onSaveBookingDetails={handleSaveBookingDetails}
-          onReleaseBookingPcs={(b) => handleReleaseBookingPcs(b)}
           onSaveTimetable={async (nextTimetable) => {
             if (!canEdit || !selectedLab?.id) return;
             try {

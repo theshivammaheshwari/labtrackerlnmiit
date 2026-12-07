@@ -763,17 +763,6 @@ export default function LabBookingModal({
                             Withdraw
                           </button>
                         )}
-
-                        {canEdit && b.status === 'approved' && !b.pcsReleased && (
-                          <button
-                            type="button"
-                            onClick={() => onReleaseBookingPcs(b)}
-                            className="px-2.5 py-1.5 rounded-lg border border-violet-300 bg-violet-50 hover:bg-violet-100 text-xs font-semibold text-violet-800"
-                            title="Quiz complete hone ke baad allotted PCs ko wapas Healthy mark karein"
-                          >
-                            Release Reserved PCs
-                          </button>
-                        )}
                       </div>
                     </div>
 
