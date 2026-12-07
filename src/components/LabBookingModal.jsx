@@ -16,6 +16,8 @@ import {
   Clock,
   Calendar,
   Save,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import {
   buildQuizStudentsTemplateCsv,
@@ -56,6 +58,29 @@ function isEntryActiveOnDate(entry, targetDate) {
   if (entry.validFrom && targetDate < entry.validFrom) return false;
   if (entry.validTo && targetDate > entry.validTo) return false;
   return true;
+}
+
+function getWeekDates(baseDateStr) {
+  const base = baseDateStr ? new Date(`${baseDateStr}T00:00:00`) : new Date();
+  const sun = new Date(base);
+  sun.setDate(base.getDate() - base.getDay());
+  return WEEK_DAYS.map((dayName, idx) => {
+    const d = new Date(sun);
+    d.setDate(sun.getDate() + idx);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+    const label = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    return { dayName, iso, label };
+  });
+}
+
+function shiftDateIso(dateStr, deltaDays) {
+  const d = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date();
+  d.setDate(d.getDate() + deltaDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
 }
 
 export default function LabBookingModal({
@@ -507,49 +532,133 @@ export default function LabBookingModal({
               </button>
             </div>
 
-            {showWeeklyTt && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {WEEK_DAYS.map((day) => {
-                  const dayItems = ttEntries
-                    .filter((e) => e.day === day)
-                    .sort((a, b) => a.startTime.localeCompare(b.startTime));
-                  return (
-                    <div
-                      key={day}
-                      className="rounded-xl border border-slate-200 bg-white overflow-hidden"
-                    >
-                      <div className="bg-[#333545] text-white px-3 py-1.5 text-xs font-bold flex items-center justify-between">
-                        <span>{day}</span>
-                        <span className="text-[10px] font-normal text-slate-300">
-                          {dayItems.length} class(es)
-                        </span>
-                      </div>
-                      {dayItems.length === 0 ? (
-                        <div className="p-3 text-[11px] text-emerald-700 bg-emerald-50/40 font-medium">
-                          All day Free
-                        </div>
-                      ) : (
-                        <div className="divide-y divide-slate-100">
-                          {dayItems.map((item) => (
-                            <div key={item.id} className="px-3 py-2 text-xs">
-                              <div className="font-bold text-[#D91B42]">{item.course}</div>
-                              <div className="text-[11px] font-mono text-slate-600">
-                                {formatTime12h(item.startTime)} – {formatTime12h(item.endTime)}
+            {showWeeklyTt && (() => {
+              const weekCols = getWeekDates(date);
+              const todayIso = new Date().toISOString().slice(0, 10);
+              return (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5F5FA] border border-slate-200 rounded-lg px-3 py-1.5 text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setDate(shiftDateIso(date, -7))}
+                        className="p-1 rounded border border-slate-300 bg-white hover:bg-slate-100"
+                        title="Previous Week"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="font-bold text-[#1F2533] px-1">
+                        {weekCols[0].label} – {weekCols[6].label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDate(shiftDateIso(date, 7))}
+                        className="p-1 rounded border border-slate-300 bg-white hover:bg-slate-100"
+                        title="Next Week"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDate(todayIso)}
+                        className="ml-1 px-2 py-0.5 rounded border border-slate-300 bg-white hover:border-[#F84464] text-[11px] font-semibold text-slate-600"
+                      >
+                        Today
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-3 text-[10px] font-semibold">
+                      <span className="flex items-center gap-1 text-[#D91B42]">
+                        <span className="w-2 h-2 rounded-full bg-[#F84464]" /> Class
+                      </span>
+                      <span className="flex items-center gap-1 text-amber-700">
+                        <span className="w-2 h-2 rounded-full bg-amber-500" /> Quiz Booked
+                      </span>
+                      <span className="flex items-center gap-1 text-[#1EA83C]">
+                        <span className="w-2 h-2 rounded-full bg-[#1EA83C]" /> Free
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <div className="grid grid-cols-7 min-w-[720px] border border-slate-200 rounded-xl overflow-hidden bg-white">
+                      {weekCols.map((col) => {
+                        const isSelected = col.iso === date;
+                        const isToday = col.iso === todayIso;
+                        const dayClasses = ttEntries
+                          .filter((e) => e.day === col.dayName && isEntryActiveOnDate(e, col.iso))
+                          .sort((a, b) => a.startTime.localeCompare(b.startTime));
+                        const dayBookings = bookings.filter(
+                          (b) =>
+                            (b.status === 'approved' || b.status === 'pending') &&
+                            b.date === col.iso
+                        );
+
+                        return (
+                          <div
+                            key={col.iso}
+                            onClick={() => setDate(col.iso)}
+                            className={`border-r last:border-r-0 border-slate-200 flex flex-col cursor-pointer transition-colors ${
+                              isSelected ? 'bg-[#FFF0F3]/25' : 'hover:bg-slate-50/70'
+                            }`}
+                          >
+                            <div
+                              className={`px-2 py-2 text-center border-b border-slate-200 ${
+                                isSelected
+                                  ? 'bg-[#F84464] text-white'
+                                  : isToday
+                                  ? 'bg-[#333545] text-white'
+                                  : 'bg-[#F5F5FA] text-[#1F2533]'
+                              }`}
+                            >
+                              <div className="text-[10px] font-bold uppercase opacity-85">
+                                {col.dayName}
                               </div>
-                              {(item.validFrom || item.validTo) && (
-                                <div className="text-[10px] text-slate-400">
-                                  {item.validFrom || '…'} → {item.validTo || '…'}
+                              <div className="text-xs font-extrabold">{col.label}</div>
+                            </div>
+
+                            <div className="p-1.5 space-y-1.5 flex-1 min-h-[110px]">
+                              {dayClasses.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="rounded-lg border border-[#F84464]/40 bg-[#FFF0F3] px-2 py-1.5 text-[10px]"
+                                >
+                                  <div className="font-bold text-[#D91B42] truncate" title={item.course}>
+                                    {item.course}
+                                  </div>
+                                  <div className="font-mono text-[9px] text-slate-700 mt-0.5">
+                                    {formatTime12h(item.startTime)} – {formatTime12h(item.endTime)}
+                                  </div>
+                                </div>
+                              ))}
+
+                              {dayBookings.map((b) => (
+                                <div
+                                  key={b.id}
+                                  className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-[10px]"
+                                >
+                                  <div className="font-bold text-amber-900 truncate">
+                                    Booked ({b.status})
+                                  </div>
+                                  <div className="font-mono text-[9px] text-amber-800 mt-0.5">
+                                    {b.timeSlot}
+                                  </div>
+                                </div>
+                              ))}
+
+                              {dayClasses.length === 0 && dayBookings.length === 0 && (
+                                <div className="h-full flex items-center justify-center text-[10px] font-semibold text-[#1EA83C] py-6">
+                                  Free
                                 </div>
                               )}
                             </div>
-                          ))}
-                        </div>
-                      )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Hidden Excel input for Roll No upload */}
