@@ -380,7 +380,7 @@ export default function AdminPanelModal({
                     </h3>
                     {verifiedFacultyEmails.length === 0 ? (
                       <p className="text-xs text-slate-400">No verified faculty yet.</p>
-                    ) : adminTab === 'faculty' ? (
+                    ) : (
                       verifiedFacultyEmails.map((email, idx) => (
                         <div
                           key={email}
