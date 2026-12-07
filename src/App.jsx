@@ -78,6 +78,7 @@ import {
   validDimensions,
 } from './utils/tracker';
 import { downloadMaintenanceRegisterPdf, downloadQrStickersPdf } from './utils/pdfRegisters';
+import { buildWhatsAppAlertUrl, sendSilentEmailAlert } from './utils/notifications';
 import AllLabsOverviewModal from './components/AllLabsOverviewModal';
 import LabBookingModal from './components/LabBookingModal';
 import StatsBar from './components/StatsBar';
@@ -172,6 +173,7 @@ export default function App() {
     text: 'Connecting to Firebase...',
   });
   const [toast, setToast] = useState('');
+  const [toastAction, setToastAction] = useState(null);
   const [deptFilter, setDeptFilter] = useState('');
   const [filter, setFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -206,7 +208,10 @@ export default function App() {
   const fileInputRef = useRef(null);
   const assetInputRef = useRef(null);
 
-  const showToast = (msg) => setToast(msg);
+  const showToast = (msg, action = null) => {
+    setToast(msg);
+    setToastAction(action);
+  };
 
   const isAuthorizedCreator = (email) =>
     typeof email === 'string' &&
@@ -215,9 +220,12 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(''), 3600);
+    const timer = setTimeout(() => {
+      setToast('');
+      setToastAction(null);
+    }, toastAction ? 7500 : 3600);
     return () => clearTimeout(timer);
-  }, [toast]);
+  }, [toast, toastAction]);
 
   // Listen to logged-in user's saved profile (for auto-fill on requests)
   useEffect(() => {
@@ -1114,8 +1122,37 @@ export default function App() {
         status: 'pending',
         createdAt: new Date().toISOString(),
       });
+      const station = stationName(pcId, labType);
+      const reporter = userProfile?.name || user.displayName || user.email;
+      const portalUrl = `${window.location.origin}/?lab=${encodeURIComponent(selectedLab.id)}&pc=${pcId}`;
+
+      if (selectedLab.ownerEmail) {
+        sendSilentEmailAlert({
+          type: 'issue',
+          toEmail: selectedLab.ownerEmail,
+          labName: selectedLab.name,
+          subject: `[LNMIIT Lab] Issue Reported on ${station} (${selectedLab.name})`,
+          summary: `${reporter} reported an issue on ${station} in ${selectedLab.name}.`,
+          details: [
+            { label: 'Station', value: station },
+            { label: 'Issues', value: (issues || []).join(', ') || 'General' },
+            { label: 'Notes', value: notes || '—' },
+            { label: 'Reported By', value: `${reporter} (${user.email})` },
+          ],
+          portalUrl,
+        });
+      }
+
+      const waUrl = buildWhatsAppAlertUrl(
+        selectedLab.ownerPhone,
+        `Hi ${selectedLab.ownerName || 'Lab In-Charge'}, new issue reported on *${station}* in *${selectedLab.name}*.\nIssues: ${(issues || []).join(', ') || 'General'}\nNotes: ${notes || '—'}\nBy: ${reporter}\nOpen: ${portalUrl}`
+      );
+
       setEditingPcId(null);
-      showToast(`Issue reported on ${stationName(pcId, labType)}!`);
+      showToast(
+        `Issue reported on ${station}!`,
+        waUrl ? { label: 'Alert on WhatsApp', href: waUrl } : null
+      );
     } catch (err) {
       console.error('Report issue error:', err);
       showToast('Could not submit report. Check Firestore rules.');
@@ -1217,7 +1254,35 @@ export default function App() {
         pcsReleased: false,
         createdAt: now,
       });
-      showToast('Lab booking request sent to Lab Creator!');
+      const facultyName = userProfile?.name || user.displayName || 'Faculty / Staff';
+      const portalUrl = `${window.location.origin}/?lab=${encodeURIComponent(selectedLab.id)}`;
+
+      if (selectedLab.ownerEmail) {
+        sendSilentEmailAlert({
+          type: 'booking',
+          toEmail: selectedLab.ownerEmail,
+          labName: selectedLab.name,
+          subject: `[LNMIIT Lab] New PC Lab Booking Request: ${form.quizTitle}`,
+          summary: `${facultyName} requested to book ${form.studentCount} PCs in ${selectedLab.name}.`,
+          details: [
+            { label: 'Course / Quiz', value: form.quizTitle },
+            { label: 'Date & Slot', value: `${form.date} · ${form.timeSlot}` },
+            { label: 'PCs Requested', value: `${form.studentCount} (+ 5 backup)` },
+            { label: 'Requested By', value: `${facultyName} (${user.email})` },
+          ],
+          portalUrl,
+        });
+      }
+
+      const waUrl = buildWhatsAppAlertUrl(
+        selectedLab.ownerPhone,
+        `Hi ${selectedLab.ownerName || 'Lab In-Charge'}, new PC Lab booking request for *${selectedLab.name}*.\nQuiz/Course: ${form.quizTitle}\nDate & Slot: ${form.date} (${form.timeSlot})\nPCs Needed: ${form.studentCount}\nBy: ${facultyName}\nOpen: ${portalUrl}`
+      );
+
+      showToast(
+        'Lab booking request sent to Lab Creator!',
+        waUrl ? { label: 'Alert on WhatsApp', href: waUrl } : null
+      );
     } catch (err) {
       console.error('Submit booking error:', err);
       showToast('Could not submit booking request.');
@@ -2059,7 +2124,32 @@ export default function App() {
                         { merge: true }
                       ).catch(() => {});
                     }
-                    showToast('Component request sent to Lab In-Charge!');
+                    const portalUrl = `${window.location.origin}/?lab=${encodeURIComponent(selectedLab.id)}`;
+                    const itemListStr = (items || []).map((i) => `${i.qty} x ${i.itemName}`).join(', ');
+                    if (selectedLab.ownerEmail) {
+                      sendSilentEmailAlert({
+                        type: 'component',
+                        toEmail: selectedLab.ownerEmail,
+                        labName: selectedLab.name,
+                        subject: `[LNMIIT Lab] Component Request in ${selectedLab.name}`,
+                        summary: `${meta.borrowerName} (${meta.rollNo || user.email}) requested lab components.`,
+                        details: [
+                          { label: 'Items', value: itemListStr },
+                          { label: 'Requester', value: `${meta.borrowerName} (${meta.rollNo || '—'})` },
+                          { label: 'Purpose', value: meta.purpose || '—' },
+                          { label: 'Due Date', value: meta.dueDate || '—' },
+                        ],
+                        portalUrl,
+                      });
+                    }
+                    const waUrl = buildWhatsAppAlertUrl(
+                      selectedLab.ownerPhone,
+                      `Hi ${selectedLab.ownerName || 'Lab In-Charge'}, new component request in *${selectedLab.name}*.\nItems: ${itemListStr}\nBy: ${meta.borrowerName} (${meta.rollNo || ''})\nOpen: ${portalUrl}`
+                    );
+                    showToast(
+                      'Component request sent to Lab In-Charge!',
+                      waUrl ? { label: 'Alert on WhatsApp', href: waUrl } : null
+                    );
                   } catch (err) {
                     console.error('Submit request error:', err);
                     showToast('Could not submit request. Check Firestore rules.');
@@ -2896,8 +2986,18 @@ export default function App() {
       />
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#333545] text-white text-sm font-medium shadow-xl border border-white/10">
-          {toast}
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#333545] text-white text-sm font-medium shadow-xl border border-white/10 flex items-center gap-3">
+          <span>{toast}</span>
+          {toastAction?.href && (
+            <a
+              href={toastAction.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-[#0b2e13] text-xs font-bold whitespace-nowrap transition-colors"
+            >
+              {toastAction.label}
+            </a>
+          )}
         </div>
       )}
     </div>
