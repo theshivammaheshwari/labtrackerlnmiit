@@ -15,7 +15,7 @@ import {
   Calendar,
   Save,
 } from 'lucide-react';
-import { formatTime12h, getLabTimetableEntries } from '../utils/tracker';
+import { formatTime12h, getLabTimetableEntries, timesOverlap } from '../utils/tracker';
 
 const WEEK_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -791,6 +791,25 @@ export default function AdminPanelModal({
                             if (!ttStartTime || !ttEndTime || ttStartTime >= ttEndTime) {
                               onToast('End Time must be after Start Time.');
                               return;
+                            }
+                            const newFrom = ttValidFrom || '0000-01-01';
+                            const newTo = ttValidTo || '9999-12-31';
+                            for (const d of ttDays) {
+                              const conflict = ttEntries.find((ex) => {
+                                if (ex.day !== d) return false;
+                                if (!timesOverlap(ttStartTime, ttEndTime, ex.startTime, ex.endTime)) {
+                                  return false;
+                                }
+                                const exFrom = ex.validFrom || '0000-01-01';
+                                const exTo = ex.validTo || '9999-12-31';
+                                return newFrom <= exTo && exFrom <= newTo;
+                              });
+                              if (conflict) {
+                                onToast(
+                                  `Conflict on ${d}: "${conflict.course}" (${formatTime12h(conflict.startTime)}–${formatTime12h(conflict.endTime)}) already scheduled!`
+                                );
+                                return;
+                              }
                             }
                             const added = ttDays.map((d, idx) => ({
                               id: `tt_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
