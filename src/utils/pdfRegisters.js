@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { drawQrToPdf } from './qrCode';
 import {
   DEFAULT_TOTAL_PCS,
   FIXTURE_IDS,
@@ -400,5 +401,95 @@ export function downloadIssueRegisterPdf(lab, loans = [], showFullPhone = false)
 
   const safeName = (lab?.name || 'lab').replace(/\s+/g, '-').toLowerCase();
   finalizeRegisterPdf(doc, lab, `${safeName}-issue-return-register.pdf`);
+  return true;
+}
+
+export function downloadQrStickersPdf(
+  lab,
+  totalPcs = DEFAULT_TOTAL_PCS,
+  labType = 'computer',
+  assetsMap = {},
+  baseUrl = ''
+) {
+  if (!lab?.id) return false;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const origin = baseUrl || (typeof window !== 'undefined' ? window.location.origin : '');
+
+  const cols = 3;
+  const rows = 5;
+  const perPage = cols * rows;
+  const marginX = 10;
+  const marginY = 12;
+  const gapX = 5;
+  const gapY = 4;
+  const cardW = (pageWidth - marginX * 2 - gapX * (cols - 1)) / cols; // 60mm
+  const cardH = 51;
+
+  for (let id = 1; id <= totalPcs; id++) {
+    const idxOnPage = (id - 1) % perPage;
+    if (id > 1 && idxOnPage === 0) {
+      doc.addPage();
+    }
+    const col = idxOnPage % cols;
+    const row = Math.floor(idxOnPage / cols);
+    const x = marginX + col * (cardW + gapX);
+    const y = marginY + row * (cardH + gapY);
+
+    // Card border
+    doc.setDrawColor(203, 213, 225);
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(x, y, cardW, cardH, 2, 2, 'FD');
+
+    // Top dark strip
+    doc.setFillColor(51, 53, 69); // #333545
+    doc.rect(x, y, cardW, 7, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    const labLabel = (lab.name || 'LNMIIT LAB').slice(0, 24);
+    doc.text(`LNMIIT · ${labLabel}`, x + cardW / 2, y + 4.7, { align: 'center' });
+
+    // Vector QR Code
+    const scanUrl = `${origin}/?lab=${encodeURIComponent(lab.id)}&pc=${id}`;
+    const qrSize = 29;
+    drawQrToPdf(doc, scanUrl, x + (cardW - qrSize) / 2, y + 8.5, qrSize);
+
+    // Station Name
+    doc.setTextColor(31, 37, 51);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.text(stationName(id, labType), x + cardW / 2, y + 42, { align: 'center' });
+
+    // Asset Code / Subtext
+    const asset = assetsMap[id] || {};
+    const sub = asset.assetCode
+      ? `Asset: ${String(asset.assetCode).slice(0, 22)}`
+      : asset.ip
+      ? `IP: ${asset.ip}`
+      : 'Scan for SOP / Report Issue';
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(sub, x + cardW / 2, y + 46.5, { align: 'center' });
+  }
+
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      `LNMIIT Central Lab Portal · Printable QR Sticker Sheet (${lab.name}) · Page ${i} of ${pageCount}`,
+      pageWidth / 2,
+      pageHeight - 6,
+      { align: 'center' }
+    );
+  }
+
+  const safeName = (lab?.name || 'lab').replace(/\s+/g, '-').toLowerCase();
+  doc.save(`${safeName}-qr-stickers.pdf`);
   return true;
 }
