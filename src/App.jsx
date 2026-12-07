@@ -657,11 +657,39 @@ export default function App() {
         { version: 3, records: selectedLab.records || {}, layout: selectedLab.layout },
         totalPcs
       );
-      return { records: decoded.records, layout: decoded.layout };
+      const cleanedRecords = {};
+      for (const [k, v] of Object.entries(decoded.records || {})) {
+        if (v && v.notes === 'Released after quiz booking' && (v.status === 'ok' || !v.status)) {
+          continue;
+        }
+        cleanedRecords[k] = v;
+      }
+      return { records: cleanedRecords, layout: decoded.layout };
     } catch {
       return { records: {}, layout: defaultLayout(totalPcs) };
     }
   }, [selectedLab, totalPcs]);
+
+  // Auto-clean legacy quiz-booking release notes from Firestore once when owner/admin opens the lab
+  useEffect(() => {
+    if (!canEdit || !selectedLab?.id || !selectedLab.records) return;
+    const raw = selectedLab.records;
+    const hasLegacy = Object.values(raw).some(
+      (v) => v && v.notes === 'Released after quiz booking' && (v.status === 'ok' || !v.status)
+    );
+    if (!hasLegacy) return;
+    const next = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (v && v.notes === 'Released after quiz booking' && (v.status === 'ok' || !v.status)) {
+        continue;
+      }
+      next[k] = v;
+    }
+    updateDoc(doc(db, 'labs', selectedLab.id), {
+      records: next,
+      updatedAt: new Date().toISOString(),
+    }).catch(() => {});
+  }, [canEdit, selectedLab?.id, selectedLab?.records]);
 
   const handleGoogleLogin = async () => {
     try {
