@@ -13,6 +13,9 @@ import {
   BadgeCheck,
   AlertTriangle,
   Monitor,
+  Clock,
+  Calendar,
+  Save,
 } from 'lucide-react';
 import {
   buildQuizStudentsTemplateCsv,
@@ -23,6 +26,27 @@ import {
 import { downloadQuizSeatingPdf } from '../utils/pdfRegisters';
 
 const BACKUP_BUFFER = 5;
+
+const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const TIME_SLOTS = [
+  '08:00 AM - 09:00 AM',
+  '09:00 AM - 10:00 AM',
+  '10:00 AM - 11:00 AM',
+  '11:00 AM - 12:00 PM',
+  '12:00 PM - 01:00 PM',
+  '02:00 PM - 03:00 PM',
+  '03:00 PM - 04:00 PM',
+  '04:00 PM - 05:00 PM',
+  '05:00 PM - 06:00 PM',
+  '06:00 PM - 07:00 PM',
+];
+
+function getDayKey(dateStr) {
+  if (!dateStr) return 'Mon';
+  const d = new Date(`${dateStr}T00:00:00`);
+  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  return names[d.getDay()] || 'Mon';
+}
 
 export default function LabBookingModal({
   open,
@@ -41,6 +65,7 @@ export default function LabBookingModal({
   onWithdrawBooking,
   onSaveBookingDetails,
   onReleaseBookingPcs,
+  onSaveTimetable,
   onToast,
 }) {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -48,6 +73,9 @@ export default function LabBookingModal({
   const [quizTitle, setQuizTitle] = useState('');
   const [studentCount, setStudentCount] = useState(1);
   const [notes, setNotes] = useState('');
+  const [slotPickerOpen, setSlotPickerOpen] = useState(false);
+  const [editingTimetable, setEditingTimetable] = useState(false);
+  const [ttDraft, setTtDraft] = useState(() => lab?.timetable || {});
 
   const [passwordDrafts, setPasswordDrafts] = useState({});
   const [showPwdMap, setShowPwdMap] = useState({});
@@ -55,6 +83,35 @@ export default function LabBookingModal({
   const excelInputRef = useRef(null);
 
   if (!open || !lab) return null;
+
+  const timetable = lab.timetable || {};
+  const selectedDay = getDayKey(date);
+  const visibleBookings = canEdit
+    ? bookings
+    : bookings.filter((b) => user && b.facultyUid === user.uid);
+
+  const getSlotStatus = (dayKey, slot, targetDate = null) => {
+    const classLabel = timetable?.[dayKey]?.[slot];
+    if (classLabel) {
+      return { busy: true, reason: `Class: ${classLabel}`, kind: 'class' };
+    }
+    if (targetDate) {
+      const existing = bookings.find(
+        (b) =>
+          (b.status === 'approved' || b.status === 'pending') &&
+          b.date === targetDate &&
+          b.timeSlot === slot
+      );
+      if (existing) {
+        return {
+          busy: true,
+          reason: existing.status === 'approved' ? 'Booked (Approved)' : 'Booked (Pending)',
+          kind: 'booked',
+        };
+      }
+    }
+    return { busy: false, reason: 'Free', kind: 'free' };
+  };
 
   const healthyCount = healthyPcIds.length;
   const maxBookable = Math.max(0, healthyCount - BACKUP_BUFFER);
@@ -188,17 +245,22 @@ export default function LabBookingModal({
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
-                        Time Slot *
+                        Time Slot (Click to View Timetable) *
                       </label>
-                      <input
-                        type="text"
-                        required
-                        maxLength={60}
-                        value={timeSlot}
-                        onChange={(e) => setTimeSlot(e.target.value)}
-                        placeholder="e.g. 10:00 AM - 11:30 AM"
-                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-xs text-[#1F2533]"
-                      />
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          maxLength={60}
+                          value={timeSlot}
+                          onFocus={() => setSlotPickerOpen(true)}
+                          onClick={() => setSlotPickerOpen(true)}
+                          onChange={(e) => setTimeSlot(e.target.value)}
+                          placeholder="Click to pick from Lab Timetable"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-xs text-[#1F2533] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                        <Clock className="w-3.5 h-3.5 text-[#F84464] absolute right-2.5 top-2.5 pointer-events-none" />
+                      </div>
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
@@ -248,6 +310,66 @@ export default function LabBookingModal({
                   <p className="text-[11px] text-slate-500">
                     Lab Creator ke approve karne ke baad aap Student Roll No Excel aur Quiz Password share kar paayenge.
                   </p>
+
+                  {slotPickerOpen && (
+                    <div className="rounded-xl border border-slate-300 bg-[#F5F5FA] p-3.5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-bold text-[#1F2533] flex items-center gap-1.5">
+                          <Calendar className="w-4 h-4 text-[#F84464]" />
+                          <span>
+                            Lab Timetable for {date} ({selectedDay}) — Click any Free slot to pick
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSlotPickerOpen(false)}
+                          className="text-[11px] font-semibold text-slate-500 hover:text-[#1F2533]"
+                        >
+                          Hide Timetable
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {TIME_SLOTS.map((slot) => {
+                          const st = getSlotStatus(selectedDay, slot, date);
+                          const isSelected = timeSlot === slot;
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              disabled={st.busy}
+                              onClick={() => {
+                                setTimeSlot(slot);
+                                setSlotPickerOpen(false);
+                              }}
+                              className={`p-2 rounded-lg border text-left transition-all ${
+                                st.busy
+                                  ? st.kind === 'booked'
+                                    ? 'bg-amber-50 border-amber-300 text-amber-800 cursor-not-allowed opacity-80'
+                                    : 'bg-[#FFF0F3] border-[#F84464]/40 text-[#D91B42] cursor-not-allowed opacity-80'
+                                  : isSelected
+                                  ? 'bg-[#333545] border-[#333545] text-white shadow-sm'
+                                  : 'bg-white border-[#1EA83C]/50 text-[#1F2533] hover:bg-emerald-50'
+                              }`}
+                            >
+                              <div className="text-[10px] font-mono font-bold">{slot}</div>
+                              <div
+                                className={`text-[10px] mt-0.5 font-semibold truncate ${
+                                  st.busy
+                                    ? ''
+                                    : isSelected
+                                    ? 'text-emerald-300'
+                                    : 'text-[#1EA83C]'
+                                }`}
+                              >
+                                {st.busy ? st.reason : 'Free · Pick'}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </form>
@@ -272,6 +394,118 @@ export default function LabBookingModal({
             </div>
           )}
 
+          {/* Lab Creator Weekly Timetable Editor */}
+          {canEdit && (
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold text-[#1F2533] flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-[#F84464]" />
+                    Weekly Lab Timetable (Free vs Class Slots)
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Faculty booking karte waqt yahi timetable dekhegi. Busy slots par class name set karein.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {editingTimetable ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSaveTimetable && onSaveTimetable(ttDraft);
+                          setEditingTimetable(false);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#1EA83C] hover:bg-emerald-700 text-xs font-semibold text-white flex items-center gap-1"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        Save Timetable
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTtDraft(lab.timetable || {});
+                          setEditingTimetable(false);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-600"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTtDraft(lab.timetable || {});
+                        setEditingTimetable(true);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white"
+                    >
+                      Edit Timetable
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {editingTimetable && (
+                <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                  <table className="w-full text-[10px] border-collapse">
+                    <thead>
+                      <tr className="bg-[#333545] text-white">
+                        <th className="p-2 text-left border-r border-white/10">Time Slot</th>
+                        {WEEK_DAYS.map((d) => (
+                          <th key={d} className="p-2 text-center border-r border-white/10">
+                            {d}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {TIME_SLOTS.map((slot) => (
+                        <tr key={slot}>
+                          <td className="p-1.5 font-mono font-bold text-[#1F2533] border-r border-slate-200 whitespace-nowrap bg-[#F5F5FA]">
+                            {slot}
+                          </td>
+                          {WEEK_DAYS.map((d) => {
+                            const val = ttDraft?.[d]?.[slot] || '';
+                            return (
+                              <td key={d} className="p-1 border-r border-slate-200 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nextLabel = window.prompt(
+                                      `${d} (${slot})\nClass / Course name daalein (ya khaali chhodein Free karne ke liye):`,
+                                      val
+                                    );
+                                    if (nextLabel === null) return;
+                                    const trimmed = nextLabel.trim();
+                                    setTtDraft((prev) => {
+                                      const dayObj = { ...(prev[d] || {}) };
+                                      if (trimmed) dayObj[slot] = trimmed;
+                                      else delete dayObj[slot];
+                                      return { ...prev, [d]: dayObj };
+                                    });
+                                  }}
+                                  className={`w-full px-1.5 py-1 rounded text-[10px] font-semibold transition-colors ${
+                                    val
+                                      ? 'bg-[#FFF0F3] text-[#D91B42] border border-[#F84464]/40'
+                                      : 'bg-emerald-50 text-[#1EA83C] border border-[#1EA83C]/30 hover:bg-emerald-100'
+                                  }`}
+                                >
+                                  {val || 'Free'}
+                                </button>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Hidden Excel input for Roll No upload */}
           <input
             ref={excelInputRef}
@@ -284,14 +518,14 @@ export default function LabBookingModal({
           {/* Bookings List */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              {canEdit ? `Lab Booking Requests (${bookings.length})` : `My Lab Bookings (${bookings.length})`}
+              {canEdit ? `Lab Booking Requests (${visibleBookings.length})` : `My Lab Bookings (${visibleBookings.length})`}
             </h3>
-            {bookings.length === 0 ? (
+            {visibleBookings.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
                 No PC Lab booking requests yet.
               </div>
             ) : (
-              bookings.map((b) => {
+              visibleBookings.map((b) => {
                 const isOwnerFaculty = Boolean(user && b.facultyUid === user.uid);
                 const allotted = Array.isArray(b.allottedPcs) ? b.allottedPcs : [];
                 const backup = Array.isArray(b.backupPcs) ? b.backupPcs : [];

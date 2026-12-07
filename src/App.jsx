@@ -576,16 +576,14 @@ export default function App() {
     return () => unsub();
   }, [canEdit, selectedLab?.id]);
 
-  // Listen to PC Lab Bookings (all for lab creator, own for faculty)
+  // Listen to PC Lab Bookings (used for Lab Creator requests, Faculty own bookings, and live slot availability)
   useEffect(() => {
     if (!user || !selectedLab?.id || labType !== 'computer') {
       setLabBookings([]);
       return;
     }
     const bookRef = collection(db, 'labs', selectedLab.id, 'bookings');
-    const q = canEdit
-      ? query(bookRef, orderBy('createdAt', 'desc'))
-      : query(bookRef, where('facultyUid', '==', user.uid));
+    const q = query(bookRef, orderBy('createdAt', 'desc'));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -596,7 +594,7 @@ export default function App() {
       (err) => console.error('Bookings listener error:', err)
     );
     return () => unsub();
-  }, [user, selectedLab?.id, canEdit, labType]);
+  }, [user, selectedLab?.id, labType]);
 
   // Private In-Charge Notes (ONLY fetched when user is the lab owner)
   useEffect(() => {
@@ -619,16 +617,14 @@ export default function App() {
     return () => unsub();
   }, [canEdit, selectedLab?.id]);
 
-  // Listen to PC Lab Bookings (all for lab creator, own for faculty)
+  // Listen to PC Lab Bookings (used for Lab Creator requests, Faculty own bookings, and live slot availability)
   useEffect(() => {
     if (!user || !selectedLab?.id || labType !== 'computer') {
       setLabBookings([]);
       return;
     }
     const bookRef = collection(db, 'labs', selectedLab.id, 'bookings');
-    const q = canEdit
-      ? query(bookRef, orderBy('createdAt', 'desc'))
-      : query(bookRef, where('facultyUid', '==', user.uid));
+    const q = query(bookRef, orderBy('createdAt', 'desc'));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -639,7 +635,7 @@ export default function App() {
       (err) => console.error('Bookings listener error:', err)
     );
     return () => unsub();
-  }, [user, selectedLab?.id, canEdit, labType]);
+  }, [user, selectedLab?.id, labType]);
 
   const { records, layout } = useMemo(() => {
     if (!selectedLab) {
@@ -2899,6 +2895,19 @@ export default function App() {
           onWithdrawBooking={handleWithdrawBooking}
           onSaveBookingDetails={handleSaveBookingDetails}
           onReleaseBookingPcs={(b) => handleReleaseBookingPcs(b)}
+          onSaveTimetable={async (nextTimetable) => {
+            if (!canEdit || !selectedLab?.id) return;
+            try {
+              await updateDoc(doc(db, 'labs', selectedLab.id), {
+                timetable: nextTimetable,
+                updatedAt: new Date().toISOString(),
+              });
+              showToast('Lab weekly timetable saved!');
+            } catch (err) {
+              console.error('Save timetable error:', err);
+              showToast('Could not save timetable.');
+            }
+          }}
           onToast={showToast}
         />
       )}
