@@ -521,6 +521,15 @@ export default function App() {
   const canEdit = Boolean(
     selectedLab && (isAdmin || (user && ((canCreateLab && isLabOwner) || isAssignedStaff)))
   );
+  const myOwnedLabsCount = useMemo(() => {
+    if (!user) return 0;
+    return labs.filter(
+      (l) =>
+        l.ownerUid === user.uid ||
+        (userEmailLower && (l.ownerEmail || '').trim().toLowerCase() === userEmailLower)
+    ).length;
+  }, [labs, user, userEmailLower]);
+  const canAddAnotherLab = Boolean(isAdmin || (canCreateLab && myOwnedLabsCount < 2));
   const isVerifiedFaculty = Boolean(
     user &&
       (verifiedFacultyEmails.includes((user.email || '').trim().toLowerCase()) ||
@@ -732,6 +741,10 @@ export default function App() {
         });
         showToast('Lab profile updated.');
       } else {
+        if (!isAdmin && myOwnedLabsCount >= 2) {
+          showToast('Lab limit reached: Ek Lab Creator maximum 2 labs hi bana sakta hai.');
+          return;
+        }
         const now = new Date().toISOString();
         const created = await addDoc(labsCollection, {
           name: formValues.name,
@@ -1872,14 +1885,23 @@ export default function App() {
               </button>
             )}
             {canCreateLab ? (
-              <button
-                type="button"
-                onClick={() => setProfileModal({ open: true, mode: 'create' })}
-                className="px-3.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                Add Your Lab
-              </button>
+              canAddAnotherLab ? (
+                <button
+                  type="button"
+                  onClick={() => setProfileModal({ open: true, mode: 'create' })}
+                  className="px-3.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Your Lab
+                </button>
+              ) : (
+                <span
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-xs font-semibold text-slate-500"
+                  title="Ek Lab Creator maximum 2 labs hi bana sakta hai"
+                >
+                  Lab Limit (2/2)
+                </span>
+              )
             ) : !user ? (
               <button
                 type="button"
