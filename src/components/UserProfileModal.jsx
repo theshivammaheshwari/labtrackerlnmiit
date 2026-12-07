@@ -63,7 +63,7 @@ export default function UserProfileModal({
                 {isVerifiedFaculty && (
                   <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold text-emerald-200 inline-flex items-center gap-1">
                     <BadgeCheck className="w-3 h-3" />
-                    Verified Faculty
+                    Verified {profile?.role === 'Staff' ? 'Staff' : 'Faculty'}
                   </span>
                 )}
               </div>
@@ -162,7 +162,7 @@ export default function UserProfileModal({
             </div>
           </div>
 
-          {role === 'Faculty' && !isVerifiedFaculty && (
+          {(role === 'Faculty' || role === 'Staff') && !isVerifiedFaculty && (
             <div
               className={`rounded-lg border px-3 py-2 text-[11px] flex items-start gap-2 ${
                 facultyRequestStatus === 'pending'
@@ -173,8 +173,8 @@ export default function UserProfileModal({
               <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>
                 {facultyRequestStatus === 'pending'
-                  ? 'Aapki Faculty verification request Admin ke paas pending hai. Approve hote hi Verified Faculty badge mil jayega.'
-                  : 'Faculty select karke Save karne par Admin ke paas one-time verification request jayegi. Approve hone par PC Lab booking unlock ho jayegi.'}
+                  ? `Aapki ${role} verification request Admin ke paas pending hai. Approve hote hi Verified badge mil jayega.`
+                  : `${role} select karke Save karne par Admin ke paas one-time verification request jayegi. Approve hone par PC Lab booking unlock ho jayegi.`}
               </span>
             </div>
           )}

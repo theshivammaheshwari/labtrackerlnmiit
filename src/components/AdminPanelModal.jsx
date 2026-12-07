@@ -196,7 +196,7 @@ export default function AdminPanelModal({
                     : 'border-transparent text-slate-500 hover:text-[#1F2533]'
                 }`}
               >
-                <span>Faculty Verification ({verifiedFacultyEmails.length})</span>
+                <span>Faculty / Staff Verification ({verifiedFacultyEmails.length})</span>
                 {pendingFaculty.length > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] font-mono leading-none">
                     {pendingFaculty.length}
@@ -271,7 +271,7 @@ export default function AdminPanelModal({
                     required
                     value={newFacultyEmail}
                     onChange={(e) => setNewFacultyEmail(e.target.value)}
-                    placeholder="Verify @lnmiit.ac.in faculty email..."
+                    placeholder="Verify @lnmiit.ac.in faculty / staff email..."
                     className="flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40"
                   />
                   <button
@@ -296,7 +296,12 @@ export default function AdminPanelModal({
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <div className="font-bold text-[#1F2533]">{req.name || 'Faculty'}</div>
+                              <div className="font-bold text-[#1F2533] flex items-center gap-1.5">
+                                <span>{req.name || 'Faculty / Staff'}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-white border border-amber-300 text-[10px] font-bold text-amber-800">
+                                  {req.role || 'Faculty'}
+                                </span>
+                              </div>
                               <div className="text-slate-600">{req.email}</div>
                               <div className="text-[11px] text-slate-500">
                                 {req.department || 'LNMIIT'} · ID: {req.rollNo || '—'}
@@ -328,7 +333,7 @@ export default function AdminPanelModal({
 
                   <div className="space-y-2">
                     <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Verified Faculty ({verifiedFacultyEmails.length})
+                      Verified Faculty &amp; Staff ({verifiedFacultyEmails.length})
                     </h3>
                     {verifiedFacultyEmails.length === 0 ? (
                       <p className="text-xs text-slate-400">No verified faculty yet.</p>

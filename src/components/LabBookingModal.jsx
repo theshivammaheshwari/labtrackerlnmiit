@@ -162,7 +162,7 @@ export default function LabBookingModal({
                 </h3>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-[#1EA83C]/30 text-[10px] font-bold text-[#1EA83C] inline-flex items-center gap-1">
                   <BadgeCheck className="w-3 h-3" />
-                  Verified Faculty ({userProfile?.name || user?.displayName})
+                  Verified {userProfile?.role === 'Staff' ? 'Staff' : 'Faculty'} ({userProfile?.name || user?.displayName})
                 </span>
               </div>
 
@@ -254,8 +254,8 @@ export default function LabBookingModal({
           ) : !canEdit && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <strong>Only Verified Faculty can book PC Labs.</strong> Agar aap Faculty hain, toh{' '}
-                <strong>My Profile</strong> mein Role = <strong>Faculty</strong> save karein (one-time Admin approval ke baad Verified badge mil jayega).
+                <strong>Only Verified Faculty / Staff can book PC Labs.</strong> Agar aap Faculty ya Staff hain, toh{' '}
+                <strong>My Profile</strong> mein Role = <strong>Faculty</strong> ya <strong>Staff</strong> save karein (one-time Admin approval ke baad Verified badge mil jayega).
               </div>
               {user && onOpenProfile && (
                 <button

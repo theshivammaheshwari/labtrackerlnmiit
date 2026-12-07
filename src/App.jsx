@@ -1629,7 +1629,11 @@ export default function App() {
                           : 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
                       }`}
                     >
-                      {canCreateLab ? 'Lab Creator' : isVerifiedFaculty ? 'Verified Faculty ✓' : 'Student / Faculty'}
+                      {canCreateLab
+                        ? 'Lab Creator'
+                        : isVerifiedFaculty
+                        ? `Verified ${userProfile?.role === 'Staff' ? 'Staff' : 'Faculty'} ✓`
+                        : 'Student / Faculty'}
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-300">{user.email}</div>
@@ -2747,18 +2751,19 @@ export default function App() {
               { ...profileData, updatedAt: now },
               { merge: true }
             );
-            if (profileData.role === 'Faculty' && !isVerifiedFaculty) {
+            if ((profileData.role === 'Faculty' || profileData.role === 'Staff') && !isVerifiedFaculty) {
               await setDoc(doc(db, 'facultyRequests', user.uid), {
                 uid: user.uid,
                 email: (user.email || '').trim().toLowerCase(),
                 name: profileData.name,
+                role: profileData.role,
                 department: profileData.department,
                 rollNo: profileData.rollNo,
                 phone: profileData.phone,
                 status: 'pending',
                 requestedAt: now,
               });
-              showToast('Profile saved & Faculty verification request sent to Admin!');
+              showToast(`Profile saved & ${profileData.role} verification request sent to Admin!`);
             } else {
               showToast('Profile saved! Details will auto-fill on requests.');
             }
@@ -2843,7 +2848,7 @@ export default function App() {
             if (req.uid) {
               await setDoc(doc(db, 'users', req.uid), { facultyVerified: true }, { merge: true });
             }
-            showToast(`Verified ${req.name || email} as Faculty!`);
+            showToast(`Verified ${req.name || email} (${req.role || 'Faculty'})!`);
           } catch (err) {
             console.error('Approve faculty error:', err);
             showToast('Could not approve faculty.');
