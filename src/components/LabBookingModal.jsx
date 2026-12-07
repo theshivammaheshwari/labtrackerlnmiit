@@ -20,25 +20,29 @@ import {
 import {
   buildQuizStudentsTemplateCsv,
   downloadFile,
+  formatTime12h,
+  getLabTimetableEntries,
   parseQuizStudentsExcel,
+  parseSlotTo24h,
   stationName,
+  timesOverlap,
 } from '../utils/tracker';
 import { downloadQuizSeatingPdf } from '../utils/pdfRegisters';
 
 const BACKUP_BUFFER = 5;
 
 const WEEK_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const TIME_SLOTS = [
-  '08:00 AM - 09:00 AM',
-  '09:00 AM - 10:00 AM',
-  '10:00 AM - 11:00 AM',
-  '11:00 AM - 12:00 PM',
-  '12:00 PM - 01:00 PM',
-  '02:00 PM - 03:00 PM',
-  '03:00 PM - 04:00 PM',
-  '04:00 PM - 05:00 PM',
-  '05:00 PM - 06:00 PM',
-  '06:00 PM - 07:00 PM',
+const QUICK_SLOTS = [
+  { start: '08:00', end: '09:00' },
+  { start: '09:00', end: '10:00' },
+  { start: '10:00', end: '11:00' },
+  { start: '11:00', end: '12:00' },
+  { start: '12:00', end: '13:00' },
+  { start: '14:00', end: '15:00' },
+  { start: '15:00', end: '16:00' },
+  { start: '16:00', end: '17:00' },
+  { start: '17:00', end: '18:00' },
+  { start: '18:00', end: '19:00' },
 ];
 
 function getDayKey(dateStr) {
@@ -47,16 +51,11 @@ function getDayKey(dateStr) {
   return WEEK_DAYS[d.getDay()] || 'Sun';
 }
 
-function getActiveTimetableCourse(entry, targetDate) {
-  if (!entry) return '';
-  if (typeof entry === 'string') return entry;
-  const course = entry.course || '';
-  if (!course) return '';
-  if (targetDate) {
-    if (entry.validFrom && targetDate < entry.validFrom) return '';
-    if (entry.validTo && targetDate > entry.validTo) return '';
-  }
-  return course;
+function isEntryActiveOnDate(entry, targetDate) {
+  if (!targetDate) return true;
+  if (entry.validFrom && targetDate < entry.validFrom) return false;
+  if (entry.validTo && targetDate > entry.validTo) return false;
+  return true;
 }
 
 export default function LabBookingModal({
@@ -86,6 +85,8 @@ export default function LabBookingModal({
   const [notes, setNotes] = useState('');
   const [slotPickerOpen, setSlotPickerOpen] = useState(false);
   const [showWeeklyTt, setShowWeeklyTt] = useState(false);
+  const [customStart, setCustomStart] = useState('14:00');
+  const [customEnd, setCustomEnd] = useState('16:00');
 
   const [passwordDrafts, setPasswordDrafts] = useState({});
   const [showPwdMap, setShowPwdMap] = useState({});
@@ -94,28 +95,34 @@ export default function LabBookingModal({
 
   if (!open || !lab) return null;
 
-  const timetable = lab.timetable || {};
+  const ttEntries = getLabTimetableEntries(lab);
   const selectedDay = getDayKey(date);
   const visibleBookings = canEdit
     ? bookings
     : bookings.filter((b) => user && b.facultyUid === user.uid);
 
-  const getSlotStatus = (dayKey, slot, targetDate = null) => {
-    const classLabel = getActiveTimetableCourse(timetable?.[dayKey]?.[slot], targetDate);
-    if (classLabel) {
-      return { busy: true, reason: `Class: ${classLabel}`, kind: 'class' };
+  const getRangeStatus = (dayKey, startTime, endTime, targetDate = null) => {
+    const ttConflict = ttEntries.find(
+      (e) =>
+        e.day === dayKey &&
+        isEntryActiveOnDate(e, targetDate) &&
+        timesOverlap(startTime, endTime, e.startTime, e.endTime)
+    );
+    if (ttConflict) {
+      return { busy: true, reason: `Class: ${ttConflict.course}`, kind: 'class' };
     }
     if (targetDate) {
-      const existing = bookings.find(
-        (b) =>
-          (b.status === 'approved' || b.status === 'pending') &&
-          b.date === targetDate &&
-          b.timeSlot === slot
-      );
-      if (existing) {
+      const bookingConflict = bookings.find((b) => {
+        if (b.status !== 'approved' && b.status !== 'pending') return false;
+        if (b.date !== targetDate) return false;
+        const parsed = parseSlotTo24h(b.timeSlot);
+        if (!parsed) return b.timeSlot === `${formatTime12h(startTime)} - ${formatTime12h(endTime)}`;
+        return timesOverlap(startTime, endTime, parsed.startTime, parsed.endTime);
+      });
+      if (bookingConflict) {
         return {
           busy: true,
-          reason: existing.status === 'approved' ? 'Booked (Approved)' : 'Booked (Pending)',
+          reason: bookingConflict.status === 'approved' ? 'Booked (Approved)' : 'Booked (Pending)',
           kind: 'booked',
         };
       }
@@ -340,16 +347,17 @@ export default function LabBookingModal({
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                        {TIME_SLOTS.map((slot) => {
-                          const st = getSlotStatus(selectedDay, slot, date);
-                          const isSelected = timeSlot === slot;
+                        {QUICK_SLOTS.map((qs) => {
+                          const slotLabel = `${formatTime12h(qs.start)} - ${formatTime12h(qs.end)}`;
+                          const st = getRangeStatus(selectedDay, qs.start, qs.end, date);
+                          const isSelected = timeSlot === slotLabel;
                           return (
                             <button
-                              key={slot}
+                              key={slotLabel}
                               type="button"
                               disabled={st.busy}
                               onClick={() => {
-                                setTimeSlot(slot);
+                                setTimeSlot(slotLabel);
                                 setSlotPickerOpen(false);
                               }}
                               className={`p-2 rounded-lg border text-left transition-all ${
@@ -362,7 +370,7 @@ export default function LabBookingModal({
                                   : 'bg-white border-[#1EA83C]/50 text-[#1F2533] hover:bg-emerald-50'
                               }`}
                             >
-                              <div className="text-[10px] font-mono font-bold">{slot}</div>
+                              <div className="text-[10px] font-mono font-bold">{slotLabel}</div>
                               <div
                                 className={`text-[10px] mt-0.5 font-semibold truncate ${
                                   st.busy
@@ -377,6 +385,48 @@ export default function LabBookingModal({
                             </button>
                           );
                         })}
+                      </div>
+
+                      {/* Custom 2hr / 3hr / Any Time Range Picker */}
+                      <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-bold text-[#1F2533]">Custom Duration (2hr / 3hr / Any):</span>
+                        <input
+                          type="time"
+                          value={customStart}
+                          onChange={(e) => setCustomStart(e.target.value)}
+                          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono"
+                        />
+                        <span>to</span>
+                        <input
+                          type="time"
+                          value={customEnd}
+                          onChange={(e) => setCustomEnd(e.target.value)}
+                          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-mono"
+                        />
+                        {(() => {
+                          const valid = customStart && customEnd && customStart < customEnd;
+                          const st = valid ? getRangeStatus(selectedDay, customStart, customEnd, date) : null;
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                disabled={!valid || st?.busy}
+                                onClick={() => {
+                                  setTimeSlot(`${formatTime12h(customStart)} - ${formatTime12h(customEnd)}`);
+                                  setSlotPickerOpen(false);
+                                }}
+                                className="px-3 py-1 rounded-lg bg-[#333545] hover:bg-[#1F2533] disabled:opacity-40 text-white text-xs font-semibold"
+                              >
+                                Use Custom Slot
+                              </button>
+                              {valid && st?.busy && (
+                                <span className="text-[11px] font-semibold text-[#D91B42]">
+                                  Overlaps with {st.reason}
+                                </span>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
                   )}
@@ -426,55 +476,46 @@ export default function LabBookingModal({
             </div>
 
             {showWeeklyTt && (
-              <div className="overflow-x-auto border border-slate-200 rounded-lg">
-                <table className="w-full text-[10px] border-collapse">
-                  <thead>
-                    <tr className="bg-[#333545] text-white">
-                      <th className="p-2 text-left border-r border-white/10">Time Slot</th>
-                      {WEEK_DAYS.map((d) => (
-                        <th key={d} className="p-2 text-center border-r border-white/10">
-                          {d}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {TIME_SLOTS.map((slot) => (
-                      <tr key={slot}>
-                        <td className="p-1.5 font-mono font-bold text-[#1F2533] border-r border-slate-200 whitespace-nowrap bg-[#F5F5FA]">
-                          {slot}
-                        </td>
-                        {WEEK_DAYS.map((d) => {
-                          const raw = timetable?.[d]?.[slot];
-                          const course = typeof raw === 'string' ? raw : raw?.course || '';
-                          const range =
-                            raw && typeof raw === 'object' && (raw.validFrom || raw.validTo)
-                              ? `${raw.validFrom || '…'} → ${raw.validTo || '…'}`
-                              : '';
-                          return (
-                            <td key={d} className="p-1 border-r border-slate-200 text-center">
-                              <span
-                                className={`block px-1.5 py-1 rounded text-[10px] font-semibold ${
-                                  course
-                                    ? 'bg-[#FFF0F3] text-[#D91B42] border border-[#F84464]/30'
-                                    : 'bg-emerald-50 text-[#1EA83C]'
-                                }`}
-                                title={range ? `Active: ${range}` : undefined}
-                              >
-                                {course || 'Free'}
-                                {range && (
-                                  <span className="block text-[8px] font-normal text-slate-500">
-                                    {range}
-                                  </span>
-                                )}
-                              </span>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {WEEK_DAYS.map((day) => {
+                  const dayItems = ttEntries
+                    .filter((e) => e.day === day)
+                    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+                  return (
+                    <div
+                      key={day}
+                      className="rounded-xl border border-slate-200 bg-white overflow-hidden"
+                    >
+                      <div className="bg-[#333545] text-white px-3 py-1.5 text-xs font-bold flex items-center justify-between">
+                        <span>{day}</span>
+                        <span className="text-[10px] font-normal text-slate-300">
+                          {dayItems.length} class(es)
+                        </span>
+                      </div>
+                      {dayItems.length === 0 ? (
+                        <div className="p-3 text-[11px] text-emerald-700 bg-emerald-50/40 font-medium">
+                          All day Free
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-slate-100">
+                          {dayItems.map((item) => (
+                            <div key={item.id} className="px-3 py-2 text-xs">
+                              <div className="font-bold text-[#D91B42]">{item.course}</div>
+                              <div className="text-[11px] font-mono text-slate-600">
+                                {formatTime12h(item.startTime)} – {formatTime12h(item.endTime)}
+                              </div>
+                              {(item.validFrom || item.validTo) && (
+                                <div className="text-[10px] text-slate-400">
+                                  {item.validFrom || '…'} → {item.validTo || '…'}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

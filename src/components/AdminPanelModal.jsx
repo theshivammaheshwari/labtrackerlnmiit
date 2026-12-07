@@ -15,20 +15,18 @@ import {
   Calendar,
   Save,
 } from 'lucide-react';
+import { formatTime12h, getLabTimetableEntries } from '../utils/tracker';
 
 const WEEK_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const TIME_SLOTS = [
-  '08:00 AM - 09:00 AM',
-  '09:00 AM - 10:00 AM',
-  '10:00 AM - 11:00 AM',
-  '11:00 AM - 12:00 PM',
-  '12:00 PM - 01:00 PM',
-  '02:00 PM - 03:00 PM',
-  '03:00 PM - 04:00 PM',
-  '04:00 PM - 05:00 PM',
-  '05:00 PM - 06:00 PM',
-  '06:00 PM - 07:00 PM',
-];
+
+function addHoursToTime(hhmm, hours) {
+  const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return hhmm;
+  const totalMins = Math.min(23 * 60 + 59, Number(m[1]) * 60 + Number(m[2]) + hours * 60);
+  const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
+  const mm = String(totalMins % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
 
 export const DEFAULT_ALLOWED_EMAILS = [
   'smaheshwari@lnmiit.ac.in',
@@ -87,12 +85,13 @@ export default function AdminPanelModal({
   const [newStaffEmail, setNewStaffEmail] = useState('');
 
   // Admin Timetable Quick-Fill state
-  const [ttDraft, setTtDraft] = useState({});
+  const [ttEntries, setTtEntries] = useState([]);
   const [ttCourse, setTtCourse] = useState('');
   const [ttValidFrom, setTtValidFrom] = useState('');
   const [ttValidTo, setTtValidTo] = useState('');
   const [ttDays, setTtDays] = useState([]);
-  const [ttSlots, setTtSlots] = useState([]);
+  const [ttStartTime, setTtStartTime] = useState('14:00');
+  const [ttEndTime, setTtEndTime] = useState('16:00');
 
   useEffect(() => {
     if (labs.length > 0 && !labs.some((l) => l.id === targetLabId)) {
@@ -103,8 +102,8 @@ export default function AdminPanelModal({
   const selectedTargetLab = labs.find((l) => l.id === targetLabId) || null;
 
   useEffect(() => {
-    setTtDraft(selectedTargetLab?.timetable || {});
-  }, [selectedTargetLab?.id, selectedTargetLab?.timetable]);
+    setTtEntries(getLabTimetableEntries(selectedTargetLab));
+  }, [selectedTargetLab?.id, selectedTargetLab?.timetableEntries, selectedTargetLab?.timetable]);
 
   if (!open) return null;
 
@@ -645,7 +644,7 @@ export default function AdminPanelModal({
                           type="button"
                           onClick={() => {
                             if (window.confirm('Clear entire weekly timetable for this lab?')) {
-                              setTtDraft({});
+                              setTtEntries([]);
                             }
                           }}
                           className="px-3 py-2 rounded-lg border border-rose-200 bg-[#FFF0F3] text-xs font-semibold text-[#D91B42]"
@@ -656,7 +655,7 @@ export default function AdminPanelModal({
                           type="button"
                           onClick={() => {
                             if (selectedTargetLab && onSaveTimetable) {
-                              onSaveTimetable(selectedTargetLab, ttDraft);
+                              onSaveTimetable(selectedTargetLab, ttEntries);
                             }
                           }}
                           className="px-4 py-2 rounded-lg bg-[#1EA83C] hover:bg-emerald-700 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
@@ -667,10 +666,10 @@ export default function AdminPanelModal({
                       </div>
                     </div>
 
-                    {/* Quick Batch-Add Course Form */}
+                    {/* Quick Flexible Course Session Builder */}
                     <div className="rounded-xl border border-slate-200 bg-[#F5F5FA] p-4 space-y-3">
                       <div className="text-xs font-bold text-[#1F2533]">
-                        Quick Batch-Add Course (Multiple Days &amp; Slots ek saath fill karein)
+                        Add Course / Lab Session (Any Duration: 1hr, 2hr, 3hr · Any Day &amp; Time)
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input
@@ -703,9 +702,50 @@ export default function AdminPanelModal({
                         </div>
                       </div>
 
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1">
+                            <span className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                              Start Time
+                            </span>
+                            <input
+                              type="time"
+                              value={ttStartTime}
+                              onChange={(e) => setTtStartTime(e.target.value)}
+                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono text-[#1F2533]"
+                            />
+                          </div>
+                          <div className="flex-1">
+                            <span className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                              End Time
+                            </span>
+                            <input
+                              type="time"
+                              value={ttEndTime}
+                              onChange={(e) => setTtEndTime(e.target.value)}
+                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono text-[#1F2533]"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase text-slate-500 mr-1">Duration:</span>
+                          {[1, 2, 3].map((hrs) => (
+                            <button
+                              key={hrs}
+                              type="button"
+                              onClick={() => setTtEndTime(addHoursToTime(ttStartTime, hrs))}
+                              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:border-[#F84464] hover:text-[#F84464] text-[11px] font-semibold text-[#1F2533]"
+                            >
+                              {hrs} hr{hrs > 1 ? 's' : ''}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div>
                         <span className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                          Select Days (Sun – Sat):
+                          Select Day(s) for this time ({formatTime12h(ttStartTime)} – {formatTime12h(ttEndTime)}):
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {WEEK_DAYS.map((d) => {
@@ -732,38 +772,9 @@ export default function AdminPanelModal({
                         </div>
                       </div>
 
-                      <div>
-                        <span className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                          Select Time Slots:
-                        </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {TIME_SLOTS.map((s) => {
-                            const active = ttSlots.includes(s);
-                            return (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() =>
-                                  setTtSlots((prev) =>
-                                    prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]
-                                  )
-                                }
-                                className={`px-2 py-1 rounded-lg text-[10px] font-mono font-semibold border transition-colors ${
-                                  active
-                                    ? 'bg-[#F84464] text-white border-[#F84464]'
-                                    : 'bg-white text-slate-600 border-slate-300 hover:border-[#F84464]'
-                                }`}
-                              >
-                                {s}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <span className="text-[11px] text-slate-500">
-                          {ttDays.length} day(s) × {ttSlots.length} slot(s) selected
+                          Course name same rahega — doosre din alag time add karne ke liye bas Day &amp; Time badal kar dubara Add karein.
                         </span>
                         <button
                           type="button"
@@ -773,102 +784,92 @@ export default function AdminPanelModal({
                               onToast('Please enter Course / Lab Name first.');
                               return;
                             }
-                            if (ttDays.length === 0 || ttSlots.length === 0) {
-                              onToast('Select at least 1 Day and 1 Time Slot.');
+                            if (ttDays.length === 0) {
+                              onToast('Select at least 1 Day.');
                               return;
                             }
-                            setTtDraft((prev) => {
-                              const next = { ...prev };
-                              for (const d of ttDays) {
-                                const dayObj = { ...(next[d] || {}) };
-                                for (const s of ttSlots) {
-                                  dayObj[s] = {
-                                    course,
-                                    validFrom: ttValidFrom || '',
-                                    validTo: ttValidTo || '',
-                                  };
-                                }
-                                next[d] = dayObj;
-                              }
-                              return next;
-                            });
-                            onToast(`Applied "${course}" to ${ttDays.length * ttSlots.length} slot(s). Click Save Timetable!`);
+                            if (!ttStartTime || !ttEndTime || ttStartTime >= ttEndTime) {
+                              onToast('End Time must be after Start Time.');
+                              return;
+                            }
+                            const added = ttDays.map((d, idx) => ({
+                              id: `tt_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+                              day: d,
+                              startTime: ttStartTime,
+                              endTime: ttEndTime,
+                              course,
+                              validFrom: ttValidFrom || '',
+                              validTo: ttValidTo || '',
+                            }));
+                            setTtEntries((prev) => [...prev, ...added]);
+                            setTtDays([]);
+                            onToast(`Added "${course}" (${formatTime12h(ttStartTime)}–${formatTime12h(ttEndTime)}) on ${ttDays.join(', ')}. Click Save Timetable!`);
                           }}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white"
+                          className="px-3.5 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white shrink-0"
                         >
-                          Apply to Selected Slots
+                          + Add Session(s)
                         </button>
                       </div>
                     </div>
 
-                    {/* Sun-Sat Grid */}
-                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                      <table className="w-full text-[10px] border-collapse">
-                        <thead>
-                          <tr className="bg-[#333545] text-white">
-                            <th className="p-2 text-left border-r border-white/10">Time Slot</th>
-                            {WEEK_DAYS.map((d) => (
-                              <th key={d} className="p-2 text-center border-r border-white/10">
-                                {d}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                          {TIME_SLOTS.map((slot) => (
-                            <tr key={slot}>
-                              <td className="p-1.5 font-mono font-bold text-[#1F2533] border-r border-slate-200 whitespace-nowrap bg-[#F5F5FA]">
-                                {slot}
-                              </td>
-                              {WEEK_DAYS.map((d) => {
-                                const raw = ttDraft?.[d]?.[slot];
-                                const course = typeof raw === 'string' ? raw : raw?.course || '';
-                                const range =
-                                  raw && typeof raw === 'object' && (raw.validFrom || raw.validTo)
-                                    ? `${raw.validFrom || '…'} → ${raw.validTo || '…'}`
-                                    : '';
-                                return (
-                                  <td key={d} className="p-1 border-r border-slate-200 text-center">
+                    {/* Sun-Sat Schedule List by Day */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {WEEK_DAYS.map((day) => {
+                        const dayItems = ttEntries
+                          .filter((e) => e.day === day)
+                          .sort((a, b) => a.startTime.localeCompare(b.startTime));
+                        return (
+                          <div
+                            key={day}
+                            className="rounded-xl border border-slate-200 bg-white overflow-hidden"
+                          >
+                            <div className="bg-[#333545] text-white px-3 py-1.5 text-xs font-bold flex items-center justify-between">
+                              <span>{day}</span>
+                              <span className="text-[10px] font-normal text-slate-300">
+                                {dayItems.length} session(s)
+                              </span>
+                            </div>
+                            {dayItems.length === 0 ? (
+                              <div className="p-3 text-[11px] text-emerald-700 bg-emerald-50/40 font-medium">
+                                All day Free
+                              </div>
+                            ) : (
+                              <div className="divide-y divide-slate-100">
+                                {dayItems.map((item) => (
+                                  <div
+                                    key={item.id}
+                                    className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="font-bold text-[#D91B42] truncate">
+                                        {item.course}
+                                      </div>
+                                      <div className="text-[11px] font-mono text-slate-600">
+                                        {formatTime12h(item.startTime)} – {formatTime12h(item.endTime)}
+                                      </div>
+                                      {(item.validFrom || item.validTo) && (
+                                        <div className="text-[10px] text-slate-400">
+                                          {item.validFrom || '…'} → {item.validTo || '…'}
+                                        </div>
+                                      )}
+                                    </div>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        const nextCourse = window.prompt(
-                                          `${d} (${slot})\nCourse name (ya khaali chhodein Free karne ke liye):`,
-                                          course
-                                        );
-                                        if (nextCourse === null) return;
-                                        const trimmed = nextCourse.trim();
-                                        setTtDraft((prev) => {
-                                          const dayObj = { ...(prev[d] || {}) };
-                                          if (trimmed) {
-                                            dayObj[slot] = {
-                                              course: trimmed,
-                                              validFrom: (typeof raw === 'object' ? raw?.validFrom : '') || ttValidFrom || '',
-                                              validTo: (typeof raw === 'object' ? raw?.validTo : '') || ttValidTo || '',
-                                            };
-                                          } else {
-                                            delete dayObj[slot];
-                                          }
-                                          return { ...prev, [d]: dayObj };
-                                        });
-                                      }}
-                                      className={`w-full px-1.5 py-1 rounded text-[10px] font-semibold transition-colors ${
-                                        course
-                                          ? 'bg-[#FFF0F3] text-[#D91B42] border border-[#F84464]/40'
-                                          : 'bg-emerald-50 text-[#1EA83C] border border-[#1EA83C]/30 hover:bg-emerald-100'
-                                      }`}
-                                      title={range ? `Active: ${range}` : undefined}
+                                      onClick={() =>
+                                        setTtEntries((prev) => prev.filter((x) => x.id !== item.id))
+                                      }
+                                      className="p-1 rounded text-slate-400 hover:text-[#D91B42] hover:bg-[#FFF0F3] shrink-0"
+                                      title="Remove session"
                                     >
-                                      <div className="truncate max-w-[85px] mx-auto">{course || 'Free'}</div>
-                                      {range && <div className="text-[8px] font-normal text-slate-500">{range}</div>}
+                                      <Trash2 className="w-3.5 h-3.5" />
                                     </button>
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </>
                 )}

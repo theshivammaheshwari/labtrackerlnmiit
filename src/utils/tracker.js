@@ -1048,3 +1048,61 @@ export function parseQuizStudentsExcel(arrayBuffer, maxCount) {
   }
   return students;
 }
+
+export function formatTime12h(hhmm) {
+  const str = String(hhmm || '').trim();
+  const m = str.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return str;
+  let h = Number(m[1]);
+  const min = m[2];
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, '0')}:${min} ${ampm}`;
+}
+
+export function parseSlotTo24h(slotLabel) {
+  const m = String(slotLabel || '').match(
+    /(\d{1,2}):(\d{2})\s*(AM|PM)\s*[-–]\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i
+  );
+  if (!m) return null;
+  const to24 = (hh, mm, ap) => {
+    let h = Number(hh) % 12;
+    if (ap.toUpperCase() === 'PM') h += 12;
+    return `${String(h).padStart(2, '0')}:${mm}`;
+  };
+  return {
+    startTime: to24(m[1], m[2], m[3]),
+    endTime: to24(m[4], m[5], m[6]),
+  };
+}
+
+export function timesOverlap(startA, endA, startB, endB) {
+  if (!startA || !endA || !startB || !endB) return false;
+  return startA < endB && startB < endA;
+}
+
+export function getLabTimetableEntries(lab) {
+  if (Array.isArray(lab?.timetableEntries)) {
+    return lab.timetableEntries;
+  }
+  const legacy = lab?.timetable || {};
+  const list = [];
+  for (const [day, slots] of Object.entries(legacy)) {
+    for (const [slotLabel, val] of Object.entries(slots || {})) {
+      const parsed = parseSlotTo24h(slotLabel);
+      if (!parsed) continue;
+      const course = typeof val === 'string' ? val : val?.course || '';
+      if (!course) continue;
+      list.push({
+        id: `legacy_${day}_${slotLabel}`,
+        day,
+        startTime: parsed.startTime,
+        endTime: parsed.endTime,
+        course,
+        validFrom: typeof val === 'object' ? val?.validFrom || '' : '',
+        validTo: typeof val === 'object' ? val?.validTo || '' : '',
+      });
+    }
+  }
+  return list;
+}
