@@ -592,3 +592,103 @@ export function downloadQuizSeatingPdf(lab, booking) {
   finalizeRegisterPdf(doc, lab, `${safeName}-${safeQuiz}-seating.pdf`);
   return true;
 }
+
+export function downloadAuditReportPdf(lab, auditItems = [], auditMeta = {}) {
+  if (!auditItems.length) return false;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const label = auditMeta.year ? `Audit Cycle: ${auditMeta.year}` : '';
+  let y = addOfficialHeader(doc, 'Annual Physical Stock Verification (Audit Report)', lab, label);
+
+  const counts = { verified: 0, missing: 0, damaged: 0, pending: 0 };
+  for (const it of auditItems) {
+    counts[it.status || 'pending'] = (counts[it.status || 'pending'] || 0) + 1;
+  }
+  const indexRows = [
+    [1, 'Physically Verified (OK)', `${counts.verified} item(s)`, `Out of ${auditItems.length}`],
+    [2, 'Missing / Not Found', `${counts.missing} item(s)`, `Out of ${auditItems.length}`],
+    [3, 'Damaged / Faulty', `${counts.damaged} item(s)`, `Out of ${auditItems.length}`],
+    [4, 'Pending Verification', `${counts.pending} item(s)`, `Out of ${auditItems.length}`],
+  ];
+
+  y = addIndexSection(doc, y, 'AUDIT VERIFICATION SUMMARY', indexRows);
+
+  const rows = auditItems.map((it, idx) => [
+    idx + 1,
+    it.kind,
+    it.name,
+    it.meta || '—',
+    (it.status || 'pending').toUpperCase(),
+    it.remarks || '—',
+    it.checkedAt ? new Date(it.checkedAt).toLocaleDateString() : '—',
+  ]);
+
+  autoTable(doc, {
+    startY: y,
+    head: [['S.No.', 'Category', 'Asset / Component', 'Details / Qty', 'Audit Status', 'Remarks', 'Checked Date']],
+    body: rows,
+    theme: 'grid',
+    styles: { fontSize: 7.5, cellPadding: 2, textColor: [31, 37, 51] },
+    headStyles: { fillColor: [51, 53, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [245, 245, 250] },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 11 },
+      4: { halign: 'center', fontStyle: 'bold', cellWidth: 26 },
+    },
+    margin: { left: 14, right: 14, bottom: 22 },
+  });
+
+  const safeName = (lab?.name || 'lab').replace(/\s+/g, '-').toLowerCase();
+  finalizeRegisterPdf(doc, lab, `${safeName}-physical-audit-report.pdf`);
+  return true;
+}
+
+export function downloadDeadStockRegisterPdf(lab, condemnedItems = []) {
+  if (!condemnedItems.length) return false;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  let y = addOfficialHeader(doc, 'Condemned / Dead Stock Write-Off Register', lab);
+
+  let totalValue = 0;
+  let totalQty = 0;
+  for (const it of condemnedItems) {
+    totalQty += Number(it.qty) || 0;
+    totalValue += Number(it.totalValue) || 0;
+  }
+
+  y = addIndexSection(doc, y, 'DEAD STOCK SUMMARY', [
+    [1, 'Total Condemned Entries', `${condemnedItems.length} entry(s)`, `Total Units: ${totalQty}`],
+    [2, 'Total Write-Off Value', `Rs. ${totalValue.toFixed(2)}`, 'Approved for Disposal / Write-off'],
+  ]);
+
+  const rows = condemnedItems.map((it, idx) => [
+    idx + 1,
+    it.condemnedAt ? new Date(it.condemnedAt).toLocaleDateString() : '—',
+    it.name || '',
+    it.itemType || 'Non-Consumable',
+    it.billNo || '—',
+    it.purchaseDate || '—',
+    it.qty || 0,
+    it.totalValue ? `Rs.${Number(it.totalValue).toFixed(2)}` : '—',
+    it.reason || 'Obsolete / Beyond Repair',
+    it.condemnedBy || 'Lab In-Charge',
+  ]);
+
+  autoTable(doc, {
+    startY: y,
+    head: [['S.No.', 'Condemned Date', 'Item Name', 'Type', 'Bill No', 'Purchase Date', 'Qty', 'Value', 'Reason', 'Recommended By']],
+    body: rows,
+    theme: 'grid',
+    styles: { fontSize: 7.4, cellPadding: 2, textColor: [31, 37, 51] },
+    headStyles: { fillColor: [51, 53, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [245, 245, 250] },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 11 },
+      6: { halign: 'right', cellWidth: 12 },
+      7: { halign: 'right', cellWidth: 22, fontStyle: 'bold' },
+    },
+    margin: { left: 14, right: 14, bottom: 22 },
+  });
+
+  const safeName = (lab?.name || 'lab').replace(/\s+/g, '-').toLowerCase();
+  finalizeRegisterPdf(doc, lab, `${safeName}-dead-stock-register.pdf`);
+  return true;
+}

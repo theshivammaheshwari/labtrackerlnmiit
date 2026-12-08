@@ -57,6 +57,8 @@ export default function EditorModal({
   const [tftModel, setTftModel] = useState('');
   const [tftSerialNo, setTftSerialNo] = useState('');
   const [nextCalibrationDate, setNextCalibrationDate] = useState('');
+  const [amcExpiryDate, setAmcExpiryDate] = useState('');
+  const [amcVendor, setAmcVendor] = useState('');
   const [sopUrl, setSopUrl] = useState('');
   const [benchItems, setBenchItems] = useState(() => defaultBenchEquipment());
 
@@ -82,6 +84,8 @@ export default function EditorModal({
     setTftModel(asset?.tftModel || '');
     setTftSerialNo(asset?.tftSerialNo || '');
     setNextCalibrationDate(asset?.nextCalibrationDate || '');
+    setAmcExpiryDate(asset?.amcExpiryDate || '');
+    setAmcVendor(asset?.amcVendor || '');
     setSopUrl(asset?.sopUrl || '');
     setBenchItems(asset?.benchItems || defaultBenchEquipment());
   }, [pcId, entry, asset, defaultPersonName, defaultDepartment]);
@@ -122,6 +126,8 @@ export default function EditorModal({
       tftModel: tftModel.trim(),
       tftSerialNo: tftSerialNo.trim(),
       nextCalibrationDate: nextCalibrationDate || '',
+      amcExpiryDate: amcExpiryDate || '',
+      amcVendor: amcVendor.trim(),
       sopUrl: sopUrl.trim(),
       ...(labType === 'ece' && !isFixture ? { benchItems } : {}),
     });
@@ -237,12 +243,16 @@ export default function EditorModal({
                         { label: 'TFT Model', value: asset?.tftModel },
                         { label: 'TFT Serial No', value: asset?.tftSerialNo, mono: true },
                         { label: 'Next Calibration / Service', value: asset?.nextCalibrationDate, mono: true },
+                        { label: 'Warranty / AMC Expiry', value: asset?.amcExpiryDate, mono: true },
+                        { label: 'AMC / Vendor Contact', value: asset?.amcVendor },
                       ]
                     : [
                         { label: 'Equipment / Instrument Model', value: asset?.cpuModel },
                         { label: 'Asset Code', value: asset?.assetCode, mono: true },
                         { label: 'Serial No', value: asset?.cpuSerialNo || asset?.serialNo, mono: true },
                         { label: 'Next Calibration / Service', value: asset?.nextCalibrationDate, mono: true },
+                        { label: 'Warranty / AMC Expiry', value: asset?.amcExpiryDate, mono: true },
+                        { label: 'AMC / Vendor Contact', value: asset?.amcVendor },
                         { label: 'Secondary Unit / Probe', value: asset?.tftModel },
                         { label: 'Secondary Serial No', value: asset?.tftSerialNo, mono: true },
                       ]
@@ -429,6 +439,30 @@ export default function EditorModal({
                       type="date"
                       value={nextCalibrationDate}
                       onChange={(e) => setNextCalibrationDate(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Warranty / AMC Expiry
+                    </label>
+                    <input
+                      type="date"
+                      value={amcExpiryDate}
+                      onChange={(e) => setAmcExpiryDate(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      AMC / Vendor Contact
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={amcVendor}
+                      onChange={(e) => setAmcVendor(e.target.value)}
+                      placeholder="e.g. HP Care / Vendor Phone"
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>

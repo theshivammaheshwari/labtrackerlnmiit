@@ -35,6 +35,7 @@ import {
 import {
   downloadStockRegisterPdf,
   downloadIssueRegisterPdf,
+  downloadDeadStockRegisterPdf,
 } from '../utils/pdfRegisters';
 
 export default function InventoryPanel({
@@ -42,6 +43,7 @@ export default function InventoryPanel({
   labName,
   inventory = [],
   loans = [],
+  condemnedItems = [],
   requests = [],
   user = null,
   userProfile = null,
@@ -50,6 +52,7 @@ export default function InventoryPanel({
   ownerName,
   ownerEmail,
   onSaveInventory,
+  onSaveCondemned,
   onSubmitRequest,
   onApproveRequest,
   onRejectRequest,
@@ -79,6 +82,7 @@ export default function InventoryPanel({
   const [formBillNo, setFormBillNo] = useState('');
   const [formVendor, setFormVendor] = useState('');
   const [formTotalPrice, setFormTotalPrice] = useState('');
+  const [formAmcExpiry, setFormAmcExpiry] = useState('');
 
   // Issue form state
   const [borrowerName, setBorrowerName] = useState('');
@@ -158,6 +162,7 @@ export default function InventoryPanel({
     setFormBillNo('');
     setFormVendor('');
     setFormTotalPrice('');
+    setFormAmcExpiry('');
     setItemModal({ open: true, item: null });
   };
 
@@ -173,6 +178,7 @@ export default function InventoryPanel({
     setFormVendor(item.vendor || '');
     const { grandTotal } = computeItemPricing(item);
     setFormTotalPrice(grandTotal > 0 ? String(grandTotal) : '');
+    setFormAmcExpiry(item.amcExpiryDate || '');
     setItemModal({ open: true, item });
   };
 
@@ -197,6 +203,7 @@ export default function InventoryPanel({
       vendor: formVendor.trim(),
       totalPrice,
       unitPrice,
+      amcExpiryDate: formAmcExpiry || '',
       updatedAt: now,
     };
 
@@ -238,6 +245,59 @@ export default function InventoryPanel({
     setSelectedIds([]);
     onSaveInventory(nextInventory, loans);
     onToast(`Deleted ${delSet.size} component(s).`);
+  };
+
+  const handleCondemnItem = (item) => {
+    if (!canEdit || !onSaveCondemned) return;
+    const maxQty = Number(item.totalQty) || 0;
+    if (maxQty <= 0) {
+      onToast('No units available to condemn.');
+      return;
+    }
+    const qtyInput = window.prompt(
+      `Condemn / Move "${item.name}" to Dead Stock.\nKitni quantity condemn karni hai? (Max ${maxQty})`,
+      String(maxQty)
+    );
+    if (qtyInput === null) return;
+    const qty = Math.min(maxQty, Math.max(1, parseInt(qtyInput, 10) || 0));
+    const reason =
+      window.prompt('Reason for condemnation:', 'Obsolete / Beyond Repair') ??
+      'Obsolete / Beyond Repair';
+
+    const { unitPrice } = computeItemPricing(item);
+    const entry = {
+      id: `dead_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      name: item.name,
+      itemType: item.itemType || 'Non-Consumable',
+      category: item.category || 'Other',
+      billNo: item.billNo || '',
+      purchaseDate: item.purchaseDate || '',
+      qty,
+      unitPrice,
+      totalValue: qty * unitPrice,
+      reason: reason.trim() || 'Obsolete / Beyond Repair',
+      condemnedAt: new Date().toISOString(),
+      condemnedBy: ownerName || 'Lab In-Charge',
+    };
+
+    const remainingQty = maxQty - qty;
+    const nextInventory =
+      remainingQty > 0
+        ? inventory.map((it) =>
+            it.id === item.id
+              ? {
+                  ...it,
+                  totalQty: remainingQty,
+                  damagedQty: Math.min(remainingQty, Number(it.damagedQty) || 0),
+                  totalPrice: remainingQty * unitPrice,
+                }
+              : it
+          )
+        : inventory.filter((it) => it.id !== item.id);
+
+    onSaveInventory(nextInventory, loans);
+    onSaveCondemned([entry, ...condemnedItems]);
+    onToast(`Moved ${qty} × "${item.name}" to Dead Stock Register!`);
   };
 
   const handleQuickAdjust = (item, field, delta) => {
@@ -575,6 +635,17 @@ export default function InventoryPanel({
               >
                 Issue / Return ({loans.filter((l) => l.status === 'issued').length} active)
               </button>
+              <button
+                type="button"
+                onClick={() => setSubTab('deadstock')}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  subTab === 'deadstock'
+                    ? 'bg-white text-[#F84464] shadow-sm'
+                    : 'text-slate-600 hover:text-[#1F2533]'
+                }`}
+              >
+                Dead Stock ({condemnedItems.length})
+              </button>
               {user && (
                 <button
                   type="button"
@@ -737,6 +808,19 @@ export default function InventoryPanel({
                 >
                   <Download className="w-3.5 h-3.5 text-[#F84464]" />
                   Issue PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ok = downloadDeadStockRegisterPdf(lab || { name: labName }, condemnedItems);
+                    if (!ok) onToast('No condemned / dead stock items yet.');
+                    else onToast('Condemned / Dead Stock Register (PDF) downloaded!');
+                  }}
+                  className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
+                  title="Download Official Condemned / Dead Stock Register (PDF)"
+                >
+                  <Download className="w-3.5 h-3.5 text-amber-400" />
+                  Dead Stock PDF
                 </button>
                 <input
                   ref={excelInputRef}
@@ -1102,6 +1186,14 @@ export default function InventoryPanel({
                                   </button>
                                   <button
                                     type="button"
+                                    onClick={() => handleCondemnItem(item)}
+                                    className="px-1.5 py-0.5 rounded border border-amber-300 bg-amber-50 text-[10px] font-semibold text-amber-800 hover:bg-amber-100"
+                                    title="Move to Condemned / Dead Stock Register"
+                                  >
+                                    Dead
+                                  </button>
+                                  <button
+                                    type="button"
                                     onClick={() => handleDeleteItem(item)}
                                     className="p-1 rounded border border-rose-200 bg-white text-[#D91B42] hover:bg-[#FFF0F3]"
                                     title="Delete component"
@@ -1116,6 +1208,63 @@ export default function InventoryPanel({
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )
+      ) : subTab === 'deadstock' ? (
+        condemnedItems.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-sm space-y-2">
+            <AlertTriangle className="w-10 h-10 text-slate-300 mx-auto" />
+            <p className="text-sm font-semibold text-[#1F2533]">No Condemned / Dead Stock Items</p>
+            <p className="text-xs text-slate-500">
+              Permanently damaged or obsolete items moved via &quot;Dead&quot; button appear here for audit write-off.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[#333545] text-white text-[11px] uppercase tracking-wider">
+                    <th className="py-2.5 px-3 border-r border-white/10 text-center w-10">#</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Item Name</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Type</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Bill / Purchase</th>
+                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Qty</th>
+                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Write-Off Value</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Reason</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Condemned Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {condemnedItems.map((it, idx) => (
+                    <tr key={it.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-[#F5F5FA]/70'}>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-center font-mono text-slate-400">
+                        {idx + 1}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-bold text-[#1F2533]">
+                        {it.name}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200">{it.itemType}</td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-[11px] text-slate-500">
+                        {[it.billNo, it.purchaseDate].filter(Boolean).join(' · ') || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold">
+                        {it.qty}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono font-bold text-[#D91B42]">
+                        ₹{Number(it.totalValue || 0).toFixed(0)}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
+                        {it.reason || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-slate-500">
+                        {it.condemnedAt ? new Date(it.condemnedAt).toLocaleDateString() : '—'}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -1546,19 +1695,32 @@ export default function InventoryPanel({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Total Price (₹)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={formTotalPrice}
-                  onChange={(e) => setFormTotalPrice(e.target.value)}
-                  placeholder="e.g. 10500"
-                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Total Price (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={formTotalPrice}
+                    onChange={(e) => setFormTotalPrice(e.target.value)}
+                    placeholder="e.g. 10500"
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Warranty / AMC Expiry
+                  </label>
+                  <input
+                    type="date"
+                    value={formAmcExpiry}
+                    onChange={(e) => setFormAmcExpiry(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                  />
+                </div>
               </div>
 
               {(parseFloat(formTotalPrice) || 0) > 0 && (
