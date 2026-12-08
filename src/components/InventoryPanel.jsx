@@ -45,6 +45,7 @@ export default function InventoryPanel({
   requests = [],
   user = null,
   userProfile = null,
+  exportFilter = null,
   canEdit,
   ownerName,
   ownerEmail,
@@ -661,9 +662,9 @@ export default function InventoryPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    const csv = buildInventoryStockCsv(inventory, issuedMap);
+                    const csv = buildInventoryStockCsv(inventory, issuedMap, exportFilter);
                     if (!csv) {
-                      onToast('No components in stock yet.');
+                      onToast('No components match the selected export period.');
                       return;
                     }
                     downloadFile(
@@ -681,9 +682,9 @@ export default function InventoryPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    const csv = buildInventoryLoansCsv(loans, canEdit);
+                    const csv = buildInventoryLoansCsv(loans, canEdit, exportFilter);
                     if (!csv) {
-                      onToast('No issue/return records yet.');
+                      onToast('No issue/return records match the selected export period.');
                       return;
                     }
                     downloadFile(
@@ -701,8 +702,8 @@ export default function InventoryPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'Consumable');
-                    if (!ok) onToast('No Consumable items in stock yet.');
+                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'Consumable', exportFilter);
+                    if (!ok) onToast('No Consumable items match the selected period.');
                     else onToast('Consumable Stock Register (PDF) downloaded!');
                   }}
                   className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
@@ -714,8 +715,8 @@ export default function InventoryPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'Non-Consumable');
-                    if (!ok) onToast('No Non-Consumable items in stock yet.');
+                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'Non-Consumable', exportFilter);
+                    if (!ok) onToast('No Non-Consumable items match the selected period.');
                     else onToast('Non-Consumable Stock Register (PDF) downloaded!');
                   }}
                   className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
@@ -727,8 +728,8 @@ export default function InventoryPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    const ok = downloadIssueRegisterPdf(lab || { name: labName }, loans, canEdit);
-                    if (!ok) onToast('No issue/return records yet.');
+                    const ok = downloadIssueRegisterPdf(lab || { name: labName }, loans, canEdit, exportFilter);
+                    if (!ok) onToast('No issue/return records match the selected period.');
                     else onToast('Official Issue/Return Register (PDF) downloaded!');
                   }}
                   className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"

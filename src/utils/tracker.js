@@ -257,7 +257,85 @@ export function buildCsv(records, totalPcs = DEFAULT_TOTAL_PCS) {
   return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
 }
 
-export function buildMaintenanceLogCsv(historyMap = {}, totalPcs = DEFAULT_TOTAL_PCS) {
+export function getDefaultAcademicSession() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const startY = now.getMonth() >= 7 ? y : y - 1; // Aug (7) to Jul (6)
+  return `${startY}-${String((startY + 1) % 100).padStart(2, '0')}`;
+}
+
+export function getAcademicSessionOptions() {
+  const cur = new Date().getFullYear();
+  const list = [];
+  for (let y = cur - 3; y <= cur + 2; y++) {
+    list.push(`${y}-${String((y + 1) % 100).padStart(2, '0')}`);
+  }
+  return list;
+}
+
+export function getYearOptions() {
+  const cur = new Date().getFullYear();
+  const list = [];
+  for (let y = cur - 3; y <= cur + 2; y++) {
+    list.push(String(y));
+  }
+  return list;
+}
+
+export function resolveDateFilterBounds(filter) {
+  if (!filter || filter.mode === 'all') return null;
+  if (filter.mode === 'session' && filter.session) {
+    const startYear = Number(String(filter.session).split('-')[0]);
+    if (Number.isInteger(startYear)) {
+      const endYear = startYear + 1;
+      return {
+        startDate: `${startYear}-08-01`,
+        endDate: `${endYear}-07-31`,
+        label: `Session ${filter.session} (01 Aug ${startYear} – 31 Jul ${endYear})`,
+      };
+    }
+  }
+  if (filter.mode === 'year' && filter.year) {
+    const y = Number(filter.year);
+    if (Number.isInteger(y)) {
+      return {
+        startDate: `${y}-01-01`,
+        endDate: `${y}-12-31`,
+        label: `Year ${y} (01 Jan – 31 Dec)`,
+      };
+    }
+  }
+  if (filter.mode === 'range' && (filter.fromDate || filter.toDate)) {
+    return {
+      startDate: filter.fromDate || '',
+      endDate: filter.toDate || '',
+      label: `Date: ${filter.fromDate || 'Start'} to ${filter.toDate || 'End'}`,
+    };
+  }
+  return null;
+}
+
+export function matchesDateFilter(dateVal, bounds) {
+  if (!bounds) return true;
+  if (!dateVal) return false;
+  const raw = String(dateVal).trim();
+  let isoDate = '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    isoDate = raw;
+  } else {
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return false;
+    isoDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+  }
+  if (bounds.startDate && isoDate < bounds.startDate) return false;
+  if (bounds.endDate && isoDate > bounds.endDate) return false;
+  return true;
+}
+
+export function buildMaintenanceLogCsv(historyMap = {}, totalPcs = DEFAULT_TOTAL_PCS, dateFilter = null) {
+  const bounds = resolveDateFilterBounds(dateFilter);
   const csvCell = (value) => {
     const text = String(value ?? '');
     return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
@@ -267,13 +345,17 @@ export function buildMaintenanceLogCsv(historyMap = {}, totalPcs = DEFAULT_TOTAL
   for (let id = 1; id <= totalPcs; id++) {
     const logs = Array.isArray(historyMap[id]) ? historyMap[id] : [];
     for (const log of logs) {
-      allEntries.push({ pcId: id, ...log });
+      if (matchesDateFilter(log.timestamp, bounds)) {
+        allEntries.push({ pcId: id, ...log });
+      }
     }
   }
   for (const fxId of FIXTURE_IDS) {
     const logs = Array.isArray(historyMap[fxId]) ? historyMap[fxId] : [];
     for (const log of logs) {
-      allEntries.push({ pcId: fxId, ...log });
+      if (matchesDateFilter(log.timestamp, bounds)) {
+        allEntries.push({ pcId: fxId, ...log });
+      }
     }
   }
 
@@ -297,7 +379,8 @@ export function buildMaintenanceLogCsv(historyMap = {}, totalPcs = DEFAULT_TOTAL
   return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
 }
 
-export function buildReservedLogCsv(reservedHistoryMap = {}, totalPcs = DEFAULT_TOTAL_PCS, labType = 'computer') {
+export function buildReservedLogCsv(reservedHistoryMap = {}, totalPcs = DEFAULT_TOTAL_PCS, labType = 'computer', dateFilter = null) {
+  const bounds = resolveDateFilterBounds(dateFilter);
   const csvCell = (value) => {
     const text = String(value ?? '');
     return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
@@ -307,7 +390,9 @@ export function buildReservedLogCsv(reservedHistoryMap = {}, totalPcs = DEFAULT_
   for (let id = 1; id <= totalPcs; id++) {
     const logs = Array.isArray(reservedHistoryMap[id]) ? reservedHistoryMap[id] : [];
     for (const log of logs) {
-      allEntries.push({ pcId: id, ...log });
+      if (matchesDateFilter(log.timestamp, bounds)) {
+        allEntries.push({ pcId: id, ...log });
+      }
     }
   }
 
@@ -660,8 +745,12 @@ export function parseInventoryExcel(arrayBuffer) {
   return items;
 }
 
-export function buildInventoryStockCsv(inventory = [], issuedMap = {}) {
-  if (!inventory.length) return null;
+export function buildInventoryStockCsv(inventory = [], issuedMap = {}, dateFilter = null) {
+  const bounds = resolveDateFilterBounds(dateFilter);
+  const filtered = bounds
+    ? inventory.filter((item) => matchesDateFilter(item.purchaseDate || item.updatedAt, bounds))
+    : inventory;
+  if (!filtered.length) return null;
   const csvCell = (value) => {
     const text = String(value ?? '');
     return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
@@ -684,7 +773,7 @@ export function buildInventoryStockCsv(inventory = [], issuedMap = {}) {
       'Last Updated',
     ],
   ];
-  for (const item of inventory) {
+  for (const item of filtered) {
     const total = Number(item.totalQty) || 0;
     const damaged = Number(item.damagedQty) || 0;
     const issued = issuedMap[item.id] || 0;
@@ -725,8 +814,12 @@ export function maskPhoneNumber(phone, showFull = false) {
   return chars.join('');
 }
 
-export function buildInventoryLoansCsv(loans = [], showFullPhone = false) {
-  if (!loans.length) return null;
+export function buildInventoryLoansCsv(loans = [], showFullPhone = false, dateFilter = null) {
+  const bounds = resolveDateFilterBounds(dateFilter);
+  const filtered = bounds
+    ? loans.filter((loan) => matchesDateFilter(loan.issuedAt, bounds))
+    : loans;
+  if (!filtered.length) return null;
   const csvCell = (value) => {
     const text = String(value ?? '');
     return `"${/^\s*[=+@-]/.test(text) ? "'" : ''}${text.replaceAll('"', '""')}"`;
@@ -734,7 +827,7 @@ export function buildInventoryLoansCsv(loans = [], showFullPhone = false) {
   const lines = [
     ['Component', 'Qty', 'Borrower Name', 'Roll No', 'Phone', 'Email', 'Purpose', 'Status', 'Issued At', 'Due Date', 'Returned At', 'Issued By'],
   ];
-  for (const loan of loans) {
+  for (const loan of filtered) {
     lines.push([
       loan.itemName || '',
       loan.qty ?? 1,
@@ -753,7 +846,8 @@ export function buildInventoryLoansCsv(loans = [], showFullPhone = false) {
   return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
 }
 
-export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAULT_TOTAL_PCS, labType = 'computer', showFullPhone = false) {
+export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAULT_TOTAL_PCS, labType = 'computer', showFullPhone = false, dateFilter = null) {
+  const bounds = resolveDateFilterBounds(dateFilter);
   const wb = XLSX.utils.book_new();
   const unitLabel = LAB_TYPES[labType]?.unitLabel || 'PC';
   const historyMap = lab?.history || {};
@@ -827,12 +921,12 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
   const maintEntries = [];
   for (let id = 1; id <= totalPcs; id++) {
     for (const log of Array.isArray(historyMap[id]) ? historyMap[id] : []) {
-      maintEntries.push({ pcId: id, ...log });
+      if (matchesDateFilter(log.timestamp, bounds)) maintEntries.push({ pcId: id, ...log });
     }
   }
   for (const fxId of FIXTURE_IDS) {
     for (const log of Array.isArray(historyMap[fxId]) ? historyMap[fxId] : []) {
-      maintEntries.push({ pcId: fxId, ...log });
+      if (matchesDateFilter(log.timestamp, bounds)) maintEntries.push({ pcId: fxId, ...log });
     }
   }
   maintEntries.sort((a, b) => Date.parse(a.timestamp || 0) - Date.parse(b.timestamp || 0));
@@ -854,7 +948,7 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
   const resEntries = [];
   for (let id = 1; id <= totalPcs; id++) {
     for (const log of Array.isArray(reservedHistoryMap[id]) ? reservedHistoryMap[id] : []) {
-      resEntries.push({ pcId: id, ...log });
+      if (matchesDateFilter(log.timestamp, bounds)) resEntries.push({ pcId: id, ...log });
     }
   }
   resEntries.sort((a, b) => Date.parse(a.timestamp || 0) - Date.parse(b.timestamp || 0));
@@ -920,7 +1014,10 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
 
   // 6. IoT Stock Sheet
   const issuedMap = {};
-  for (const loan of loans) {
+  const filteredLoans = bounds
+    ? loans.filter((loan) => matchesDateFilter(loan.issuedAt, bounds))
+    : loans;
+  for (const loan of filteredLoans) {
     if (loan.status === 'issued') {
       issuedMap[loan.itemId] = (issuedMap[loan.itemId] || 0) + (Number(loan.qty) || 1);
     }
@@ -943,7 +1040,10 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
       'Last Updated',
     ],
   ];
-  for (const item of inventory) {
+  const filteredInv = bounds
+    ? inventory.filter((item) => matchesDateFilter(item.purchaseDate || item.updatedAt, bounds))
+    : inventory;
+  for (const item of filteredInv) {
     const total = Number(item.totalQty) || 0;
     const damaged = Number(item.damagedQty) || 0;
     const issued = issuedMap[item.id] || 0;
@@ -970,7 +1070,10 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
 
   // 7. IoT Issue Register Sheet
   const loanRows = [['Component', 'Qty', 'Borrower Name', 'Roll No', 'Phone', 'Email', 'Purpose', 'Status', 'Issued At', 'Due Date', 'Returned At', 'Issued By']];
-  for (const loan of loans) {
+  const filteredLoans = bounds
+    ? loans.filter((loan) => matchesDateFilter(loan.issuedAt, bounds))
+    : loans;
+  for (const loan of filteredLoans) {
     loanRows.push([
       loan.itemName || '',
       loan.qty ?? 1,

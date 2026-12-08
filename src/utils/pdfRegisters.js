@@ -8,6 +8,8 @@ import {
   STATUS_LABELS,
   computeItemPricing,
   maskPhoneNumber,
+  matchesDateFilter,
+  resolveDateFilterBounds,
   stationName,
 } from './tracker';
 
@@ -45,7 +47,7 @@ function drawLnmiitLogo(doc, x, y, width, height) {
   doc.text('Information Technology', x + 2.3, y + height * 0.9);
 }
 
-function addOfficialHeader(doc, registerTitle, lab) {
+function addOfficialHeader(doc, registerTitle, lab, periodLabel = '') {
   const pageWidth = doc.internal.pageSize.getWidth();
 
   // Top charcoal bar (LNMIIT Register header)
@@ -72,9 +74,14 @@ function addOfficialHeader(doc, registerTitle, lab) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(203, 213, 225);
-  doc.text('LNMIIT Central Lab Portal · Official Office Register', textCenterX, 31.2, {
-    align: 'center',
-  });
+  doc.text(
+    periodLabel
+      ? `LNMIIT Central Lab Portal · ${periodLabel}`
+      : 'LNMIIT Central Lab Portal · Official Office Register',
+    textCenterX,
+    31.2,
+    { align: 'center' }
+  );
 
   // Lab Metadata Box
   doc.setDrawColor(203, 213, 225);
@@ -166,11 +173,15 @@ function finalizeRegisterPdf(doc, lab, filename) {
   doc.save(filename);
 }
 
-export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, filterType = 'all') {
-  const filtered =
+export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, filterType = 'all', dateFilter = null) {
+  const bounds = resolveDateFilterBounds(dateFilter);
+  const byType =
     filterType === 'all'
       ? inventory
       : inventory.filter((item) => (item.itemType || 'Non-Consumable') === filterType);
+  const filtered = bounds
+    ? byType.filter((item) => matchesDateFilter(item.purchaseDate || item.updatedAt, bounds))
+    : byType;
   if (!filtered.length) return false;
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -179,7 +190,7 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
     'Non-Consumable': 'Non-Consumable Stock & Asset Register',
     all: 'Complete Stock Register (Consumable & Non-Consumable)',
   };
-  let y = addOfficialHeader(doc, titleMap[filterType] || titleMap.all, lab);
+  let y = addOfficialHeader(doc, titleMap[filterType] || titleMap.all, lab, bounds?.label || '');
 
   // Group by category for proper Index
   const sorted = [...filtered].sort((a, b) =>
@@ -271,17 +282,19 @@ export function downloadMaintenanceRegisterPdf(
   lab,
   historyMap = {},
   totalPcs = DEFAULT_TOTAL_PCS,
-  labType = 'computer'
+  labType = 'computer',
+  dateFilter = null
 ) {
+  const bounds = resolveDateFilterBounds(dateFilter);
   const allEntries = [];
   for (let id = 1; id <= totalPcs; id++) {
     for (const log of Array.isArray(historyMap[id]) ? historyMap[id] : []) {
-      allEntries.push({ pcId: id, ...log });
+      if (matchesDateFilter(log.timestamp, bounds)) allEntries.push({ pcId: id, ...log });
     }
   }
   for (const fxId of FIXTURE_IDS) {
     for (const log of Array.isArray(historyMap[fxId]) ? historyMap[fxId] : []) {
-      allEntries.push({ pcId: fxId, ...log });
+      if (matchesDateFilter(log.timestamp, bounds)) allEntries.push({ pcId: fxId, ...log });
     }
   }
   if (!allEntries.length) return false;
@@ -289,7 +302,7 @@ export function downloadMaintenanceRegisterPdf(
   allEntries.sort((a, b) => Date.parse(a.timestamp || 0) - Date.parse(b.timestamp || 0));
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  let y = addOfficialHeader(doc, 'Maintenance & Repair Register', lab);
+  let y = addOfficialHeader(doc, 'Maintenance & Repair Register', lab, bounds?.label || '');
 
   const statusCounts = {};
   for (const item of allEntries) {
@@ -344,19 +357,23 @@ export function downloadMaintenanceRegisterPdf(
   return true;
 }
 
-export function downloadIssueRegisterPdf(lab, loans = [], showFullPhone = false) {
-  if (!loans.length) return false;
+export function downloadIssueRegisterPdf(lab, loans = [], showFullPhone = false, dateFilter = null) {
+  const bounds = resolveDateFilterBounds(dateFilter);
+  const filteredLoans = bounds
+    ? loans.filter((loan) => matchesDateFilter(loan.issuedAt, bounds))
+    : loans;
+  if (!filteredLoans.length) return false;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  let y = addOfficialHeader(doc, 'IoT & Lab Component Issue / Return Register', lab);
+  let y = addOfficialHeader(doc, 'Lab Component Issue / Return Register', lab, bounds?.label || '');
 
   const counts = { issued: 0, returned: 0, damaged: 0 };
-  for (const l of loans) {
+  for (const l of filteredLoans) {
     counts[l.status] = (counts[l.status] || 0) + 1;
   }
   const indexRows = [
-    [1, 'Currently Issued (Pending Return)', `${counts.issued} entry(s)`, `S.No. 1 – ${loans.length}`],
-    [2, 'Returned', `${counts.returned} entry(s)`, `S.No. 1 – ${loans.length}`],
-    [3, 'Damaged', `${counts.damaged} entry(s)`, `S.No. 1 – ${loans.length}`],
+    [1, 'Currently Issued (Pending Return)', `${counts.issued} entry(s)`, `S.No. 1 – ${filteredLoans.length}`],
+    [2, 'Returned', `${counts.returned} entry(s)`, `S.No. 1 – ${filteredLoans.length}`],
+    [3, 'Damaged', `${counts.damaged} entry(s)`, `S.No. 1 – ${filteredLoans.length}`],
   ];
 
   y = addIndexSection(doc, y, 'INDEX (Issue / Return Register Summary)', indexRows);
@@ -366,7 +383,7 @@ export function downloadIssueRegisterPdf(lab, loans = [], showFullPhone = false)
   doc.setTextColor(31, 37, 51);
   doc.text('ISSUE / RETURN LEDGER', 14, y);
 
-  const rows = loans.map((loan, idx) => [
+  const rows = filteredLoans.map((loan, idx) => [
     idx + 1,
     loan.issuedAt ? new Date(loan.issuedAt).toLocaleDateString() : '—',
     `${loan.qty ?? 1} × ${loan.itemName || ''}`,

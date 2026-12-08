@@ -72,6 +72,7 @@ import {
   defaultBenchEquipment,
   defaultLayout,
   downloadFile,
+  getDefaultAcademicSession,
   isFixtureId,
   pcName,
   stationName,
@@ -81,6 +82,7 @@ import { downloadMaintenanceRegisterPdf, downloadQrStickersPdf } from './utils/p
 import { buildWhatsAppAlertUrl, sendSilentEmailAlert } from './utils/notifications';
 import AllLabsOverviewModal from './components/AllLabsOverviewModal';
 import LabBookingModal from './components/LabBookingModal';
+import ExportFilterBar from './components/ExportFilterBar';
 import StatsBar from './components/StatsBar';
 import LayoutToolbar from './components/LayoutToolbar';
 import EditorModal from './components/EditorModal';
@@ -204,6 +206,13 @@ export default function App() {
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
   const [labBookings, setLabBookings] = useState([]);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [exportFilter, setExportFilter] = useState(() => ({
+    mode: 'all',
+    fromDate: '',
+    toDate: '',
+    year: String(new Date().getFullYear()),
+    session: getDefaultAcademicSession(),
+  }));
   const deepLinkHandledRef = useRef(false);
   const fileInputRef = useRef(null);
   const assetInputRef = useRef(null);
@@ -1598,9 +1607,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        const csv = buildMaintenanceLogCsv(historyMap, totalPcs);
+                        const csv = buildMaintenanceLogCsv(historyMap, totalPcs, exportFilter);
                         if (!csv) {
-                          showToast('No maintenance log entries recorded yet.');
+                          showToast('No maintenance log entries match the selected period.');
                           return;
                         }
                         downloadFile(
@@ -1619,9 +1628,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        const csv = buildReservedLogCsv(reservedHistoryMap, totalPcs, labType);
+                        const csv = buildReservedLogCsv(reservedHistoryMap, totalPcs, labType, exportFilter);
                         if (!csv) {
-                          showToast('No reserved log entries recorded yet.');
+                          showToast('No reserved log entries match the selected period.');
                           return;
                         }
                         downloadFile(
@@ -1644,9 +1653,10 @@ export default function App() {
                           selectedLab,
                           historyMap,
                           totalPcs,
-                          labType
+                          labType,
+                          exportFilter
                         );
-                        if (!ok) showToast('No maintenance log entries recorded yet.');
+                        if (!ok) showToast('No maintenance log entries match the selected period.');
                         else showToast('Official Maintenance Register (PDF) downloaded!');
                       }}
                       className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-[#F84464] border border-white/20 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
@@ -1658,7 +1668,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        downloadCompleteLabWorkbook(selectedLab, records, totalPcs, labType, canEdit);
+                        downloadCompleteLabWorkbook(selectedLab, records, totalPcs, labType, canEdit, exportFilter);
                         showToast('Complete multi-sheet Excel (.xlsx) downloaded!');
                       }}
                       className="px-2.5 py-1.5 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition-colors"
@@ -1968,7 +1978,8 @@ export default function App() {
           </section>
         ) : (
           <>
-            {/* Section Switcher: Floor Map vs IoT & Lab Inventory + Asset Excel Controls */}
+            {canEdit && <ExportFilterBar value={exportFilter} onChange={setExportFilter} />}
+            {/* Section Switcher: Floor Map vs Lab Inventory + Asset Excel Controls */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -2119,6 +2130,7 @@ export default function App() {
                 requests={labRequests}
                 user={user}
                 userProfile={userProfile}
+                exportFilter={exportFilter}
                 canEdit={canEdit}
                 ownerName={selectedLab.ownerName || user?.displayName || ''}
                 ownerEmail={selectedLab.ownerEmail || user?.email || ''}
