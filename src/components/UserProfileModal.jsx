@@ -31,16 +31,18 @@ export default function UserProfileModal({
   if (!open || !user) return null;
 
   const roleLocked = Boolean(profile?.roleLocked);
+  const idLocked = Boolean(profile?.roleLocked && profile?.rollNo);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
     const finalRole = roleLocked && profile?.role ? profile.role : role;
+    const finalRollNo = idLocked ? profile.rollNo : rollNo.trim().toUpperCase();
     onSave({
       name: name.trim(),
       role: finalRole,
       roleLocked: true,
-      rollNo: rollNo.trim().toUpperCase(),
+      rollNo: finalRollNo,
       department,
       phone: phone.trim(),
       email: user.email || '',
@@ -152,18 +154,29 @@ export default function UserProfileModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Roll No / Employee ID *
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1 flex items-center gap-1">
+                <span>Roll No / Employee ID *</span>
+                {idLocked && <Lock className="w-3 h-3 text-[#F84464]" />}
               </label>
               <input
                 type="text"
                 required
+                disabled={idLocked}
                 maxLength={30}
                 value={rollNo}
                 onChange={(e) => setRollNo(e.target.value)}
                 placeholder="e.g. 22UCS001"
-                className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                className={`w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono ${
+                  idLocked
+                    ? 'bg-slate-200 text-slate-600 cursor-not-allowed'
+                    : 'bg-[#F5F5FA] text-[#1F2533]'
+                }`}
               />
+              {idLocked && (
+                <p className="mt-1 text-[10px] font-semibold text-slate-500">
+                  ID locked (ek baar save hone ke baad change nahi ho sakti).
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
