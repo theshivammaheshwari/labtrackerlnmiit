@@ -1014,10 +1014,7 @@ export function downloadCompleteLabWorkbook(lab, records = {}, totalPcs = DEFAUL
 
   // 6. IoT Stock Sheet
   const issuedMap = {};
-  const filteredLoans = bounds
-    ? loans.filter((loan) => matchesDateFilter(loan.issuedAt, bounds))
-    : loans;
-  for (const loan of filteredLoans) {
+  for (const loan of loans) {
     if (loan.status === 'issued') {
       issuedMap[loan.itemId] = (issuedMap[loan.itemId] || 0) + (Number(loan.qty) || 1);
     }
