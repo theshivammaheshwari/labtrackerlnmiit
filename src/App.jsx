@@ -205,6 +205,7 @@ export default function App() {
   const [allLabsOpen, setAllLabsOpen] = useState(false);
   const [verifiedFacultyEmails, setVerifiedFacultyEmails] = useState([]);
   const [facultyRequests, setFacultyRequests] = useState([]);
+  const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
   const [labBookings, setLabBookings] = useState([]);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
@@ -318,15 +319,28 @@ export default function App() {
   useEffect(() => {
     if (!isAdmin) {
       setFacultyRequests([]);
+      setRegisteredUsers([]);
       return;
     }
     const q = query(collection(db, 'facultyRequests'), orderBy('requestedAt', 'desc'));
-    const unsub = onSnapshot(
+    const unsubReq = onSnapshot(
       q,
       (snap) => setFacultyRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
       (err) => console.error('Faculty requests listener error:', err)
     );
-    return () => unsub();
+    const unsubUsers = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+        setRegisteredUsers(list);
+      },
+      (err) => console.error('Registered users listener error:', err)
+    );
+    return () => {
+      unsubReq();
+      unsubUsers();
+    };
   }, [isAdmin]);
 
   // Listen to Firebase Auth and enforce @lnmiit.ac.in domain
@@ -376,15 +390,28 @@ export default function App() {
   useEffect(() => {
     if (!isAdmin) {
       setFacultyRequests([]);
+      setRegisteredUsers([]);
       return;
     }
     const q = query(collection(db, 'facultyRequests'), orderBy('requestedAt', 'desc'));
-    const unsub = onSnapshot(
+    const unsubReq = onSnapshot(
       q,
       (snap) => setFacultyRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
       (err) => console.error('Faculty requests listener error:', err)
     );
-    return () => unsub();
+    const unsubUsers = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+        setRegisteredUsers(list);
+      },
+      (err) => console.error('Registered users listener error:', err)
+    );
+    return () => {
+      unsubReq();
+      unsubUsers();
+    };
   }, [isAdmin]);
 
   // Listen to all labs in Firestore (publicly readable)
@@ -446,15 +473,28 @@ export default function App() {
   useEffect(() => {
     if (!isAdmin) {
       setFacultyRequests([]);
+      setRegisteredUsers([]);
       return;
     }
     const q = query(collection(db, 'facultyRequests'), orderBy('requestedAt', 'desc'));
-    const unsub = onSnapshot(
+    const unsubReq = onSnapshot(
       q,
       (snap) => setFacultyRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
       (err) => console.error('Faculty requests listener error:', err)
     );
-    return () => unsub();
+    const unsubUsers = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+        setRegisteredUsers(list);
+      },
+      (err) => console.error('Registered users listener error:', err)
+    );
+    return () => {
+      unsubReq();
+      unsubUsers();
+    };
   }, [isAdmin]);
 
   useEffect(() => {
@@ -3022,6 +3062,7 @@ export default function App() {
         allowedEmails={allowedEmails}
         verifiedFacultyEmails={verifiedFacultyEmails}
         facultyRequests={facultyRequests}
+        registeredUsers={registeredUsers}
         labs={labs}
         onClose={() => setAdminOpen(false)}
         onAdminLogin={() => {
@@ -3103,6 +3144,15 @@ export default function App() {
             showToast(`Removed ${email} from verified faculty.`);
           } catch (err) {
             console.error('Remove verified faculty error:', err);
+          }
+        }}
+        onUnlockUserRole={async (u) => {
+          try {
+            await setDoc(doc(db, 'users', u.id), { roleLocked: false }, { merge: true });
+            showToast(`Unlocked role for ${u.name || u.email}.`);
+          } catch (err) {
+            console.error('Unlock role error:', err);
+            showToast('Could not unlock role.');
           }
         }}
         onTransferLabOwnership={async (lab, { ownerEmail, ownerName, ownerPhone }) => {

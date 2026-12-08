@@ -58,6 +58,7 @@ export default function AdminPanelModal({
   allowedEmails = [],
   verifiedFacultyEmails = [],
   facultyRequests = [],
+  registeredUsers = [],
   labs = [],
   onClose,
   onAdminLogin,
@@ -67,6 +68,7 @@ export default function AdminPanelModal({
   onRejectFaculty,
   onAddVerifiedFaculty,
   onRemoveVerifiedFaculty,
+  onUnlockUserRole,
   onTransferLabOwnership,
   onUpdateLabStaff,
   onSaveTimetable,
@@ -77,7 +79,9 @@ export default function AdminPanelModal({
   const [error, setError] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newFacultyEmail, setNewFacultyEmail] = useState('');
-  const [adminTab, setAdminTab] = useState('creators'); // 'creators' | 'faculty' | 'labs' | 'timetable'
+  const [adminTab, setAdminTab] = useState('creators'); // 'creators' | 'faculty' | 'users' | 'labs' | 'timetable'
+  const [userRoleFilter, setUserRoleFilter] = useState('');
+  const [userSearch, setUserSearch] = useState('');
   const [targetLabId, setTargetLabId] = useState('');
   const [newOwnerEmail, setNewOwnerEmail] = useState('');
   const [newOwnerName, setNewOwnerName] = useState('');
@@ -265,6 +269,18 @@ export default function AdminPanelModal({
               </button>
               <button
                 type="button"
+                onClick={() => setAdminTab('users')}
+                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                  adminTab === 'users'
+                    ? 'border-[#F84464] text-[#F84464] bg-white'
+                    : 'border-transparent text-slate-500 hover:text-[#1F2533]'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Registered Users ({registeredUsers.length})</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setAdminTab('labs')}
                 className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                   adminTab === 'labs'
@@ -446,6 +462,130 @@ export default function AdminPanelModal({
                   </div>
                 </div>
               </>
+            ) : adminTab === 'users' ? (
+              <div className="flex-1 overflow-y-auto p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {['', 'Student', 'PhD / Research Scholar', 'Faculty', 'Staff'].map((r) => {
+                      const count = r
+                        ? registeredUsers.filter((u) => (u.role || 'Student') === r).length
+                        : registeredUsers.length;
+                      return (
+                        <button
+                          key={r || 'all'}
+                          type="button"
+                          onClick={() => setUserRoleFilter(r)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                            userRoleFilter === r
+                              ? 'bg-[#333545] text-white border-[#333545]'
+                              : 'bg-white text-slate-600 border-slate-300 hover:border-[#F84464]'
+                          }`}
+                        >
+                          {r || 'All'} ({count})
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search name, email, roll no..."
+                    className="rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-1.5 text-xs text-[#1F2533] w-52"
+                  />
+                </div>
+
+                {(() => {
+                  const q = userSearch.trim().toLowerCase();
+                  const list = registeredUsers.filter((u) => {
+                    if (userRoleFilter && (u.role || 'Student') !== userRoleFilter) return false;
+                    if (!q) return true;
+                    return (
+                      (u.name || '').toLowerCase().includes(q) ||
+                      (u.email || '').toLowerCase().includes(q) ||
+                      (u.rollNo || '').toLowerCase().includes(q) ||
+                      (u.department || '').toLowerCase().includes(q)
+                    );
+                  });
+                  if (list.length === 0) {
+                    return (
+                      <p className="text-xs text-slate-400 text-center py-8">
+                        No registered users found.
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-[#333545] text-white text-[10px] uppercase tracking-wider">
+                            <th className="py-2 px-2.5 border-r border-white/10 text-center">#</th>
+                            <th className="py-2 px-2.5 border-r border-white/10">Name &amp; Email</th>
+                            <th className="py-2 px-2.5 border-r border-white/10">Role</th>
+                            <th className="py-2 px-2.5 border-r border-white/10">Dept / ID</th>
+                            <th className="py-2 px-2.5 border-r border-white/10">Phone</th>
+                            <th className="py-2 px-2.5 text-center">Lock</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {list.map((u, idx) => {
+                            const isVer =
+                              u.facultyVerified ||
+                              verifiedFacultyEmails.includes((u.email || '').trim().toLowerCase());
+                            return (
+                              <tr key={u.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-[#F5F5FA]/60'}>
+                                <td className="py-2 px-2.5 border-r border-slate-200 text-center font-mono text-slate-400">
+                                  {idx + 1}
+                                </td>
+                                <td className="py-2 px-2.5 border-r border-slate-200">
+                                  <div className="font-bold text-[#1F2533]">{u.name || '—'}</div>
+                                  <div className="text-[11px] text-slate-500">{u.email || '—'}</div>
+                                </td>
+                                <td className="py-2 px-2.5 border-r border-slate-200">
+                                  <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-[#333545]">
+                                    {u.role || 'Student'}
+                                  </span>
+                                  {(u.role === 'Faculty' || u.role === 'Staff') && (
+                                    <span
+                                      className={`ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                        isVer
+                                          ? 'bg-emerald-50 text-[#1EA83C]'
+                                          : 'bg-amber-50 text-amber-700'
+                                      }`}
+                                    >
+                                      {isVer ? 'Verified' : 'Pending'}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2 px-2.5 border-r border-slate-200 font-mono text-[11px] text-slate-600">
+                                  {[u.department, u.rollNo].filter(Boolean).join(' · ') || '—'}
+                                </td>
+                                <td className="py-2 px-2.5 border-r border-slate-200 font-mono text-[11px] text-slate-600">
+                                  {u.phone || '—'}
+                                </td>
+                                <td className="py-2 px-2.5 text-center">
+                                  {u.roleLocked ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onUnlockUserRole && onUnlockUserRole(u)}
+                                      className="px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-semibold text-slate-700"
+                                      title="Unlock role so user can change it once"
+                                    >
+                                      Unlock
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] text-slate-400">Open</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
+              </div>
             ) : adminTab === 'labs' ? (
               <div className="flex-1 overflow-y-auto p-5 space-y-5">
                 {labs.length === 0 ? (

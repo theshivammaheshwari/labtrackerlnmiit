@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, User, Save, BadgeCheck, Clock } from 'lucide-react';
+import { X, User, Save, BadgeCheck, Clock, Lock } from 'lucide-react';
 
 const ROLES = ['Student', 'Faculty', 'PhD / Research Scholar', 'Staff'];
 const DEPTS = ['CSE', 'ECE', 'CCE', 'MME', 'Physics', 'Mathematics', 'HSS', 'Other'];
@@ -30,12 +30,16 @@ export default function UserProfileModal({
 
   if (!open || !user) return null;
 
+  const roleLocked = Boolean(profile?.roleLocked);
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
+    const finalRole = roleLocked && profile?.role ? profile.role : role;
     onSave({
       name: name.trim(),
-      role,
+      role: finalRole,
+      roleLocked: true,
       rollNo: rollNo.trim().toUpperCase(),
       department,
       phone: phone.trim(),
@@ -98,13 +102,19 @@ export default function UserProfileModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Role
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1 flex items-center gap-1">
+                <span>Role</span>
+                {roleLocked && <Lock className="w-3 h-3 text-[#F84464]" />}
               </label>
               <select
                 value={role}
+                disabled={roleLocked}
                 onChange={(e) => setRole(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                className={`w-full rounded-lg border border-slate-300 px-3 py-2 text-sm ${
+                  roleLocked
+                    ? 'bg-slate-200 text-slate-600 cursor-not-allowed'
+                    : 'bg-[#F5F5FA] text-[#1F2533]'
+                }`}
               >
                 {ROLES.map((r) => (
                   <option key={r} value={r}>
@@ -112,6 +122,15 @@ export default function UserProfileModal({
                   </option>
                 ))}
               </select>
+              {roleLocked ? (
+                <p className="mt-1 text-[10px] font-semibold text-slate-500">
+                  Role locked (ek baar choose karne ke baad change nahi ho sakta).
+                </p>
+              ) : (
+                <p className="mt-1 text-[10px] text-amber-700 font-medium">
+                  Dhyan se choose karein: Save ke baad Role fix ho jaayega.
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">

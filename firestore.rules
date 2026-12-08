@@ -32,7 +32,7 @@ service cloud.firestore {
     // User profiles (for auto-fill & verified faculty/staff flag)
     match /users/{userId} {
       allow read: if isLnmiitUser();
-      allow write: if isLnmiitUser() && (request.auth.uid == userId || request.resource.data.keys().hasOnly(['facultyVerified']));
+      allow write: if isLnmiitUser() && (request.auth.uid == userId || request.resource.data.keys().hasOnly(['facultyVerified']) || request.resource.data.keys().hasOnly(['roleLocked']));
     }
 
     // Faculty & Staff verification requests
