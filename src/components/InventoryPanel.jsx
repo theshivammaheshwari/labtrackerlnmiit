@@ -20,6 +20,7 @@ import {
   Mail,
   Send,
   XCircle,
+  ExternalLink,
 } from 'lucide-react';
 import {
   INVENTORY_CATEGORIES,
@@ -31,6 +32,7 @@ import {
   downloadFile,
   maskPhoneNumber,
   parseInventoryExcel,
+  safeHttpUrl,
 } from '../utils/tracker';
 import {
   downloadStockRegisterPdf,
@@ -86,6 +88,7 @@ export default function InventoryPanel({
   const [formLocation, setFormLocation] = useState('');
   const [formPurchaseDate, setFormPurchaseDate] = useState('');
   const [formBillNo, setFormBillNo] = useState('');
+  const [formBillUrl, setFormBillUrl] = useState('');
   const [formVendor, setFormVendor] = useState('');
   const [formTotalPrice, setFormTotalPrice] = useState('');
   const [formAmcExpiry, setFormAmcExpiry] = useState('');
@@ -167,6 +170,7 @@ export default function InventoryPanel({
     setFormLocation('');
     setFormPurchaseDate(new Date().toISOString().slice(0, 10));
     setFormBillNo('');
+    setFormBillUrl('');
     setFormVendor('');
     setFormTotalPrice('');
     setFormAmcExpiry('');
@@ -183,6 +187,7 @@ export default function InventoryPanel({
     setFormLocation(item.location || '');
     setFormPurchaseDate(item.purchaseDate || '');
     setFormBillNo(item.billNo || '');
+    setFormBillUrl(item.billUrl || '');
     setFormVendor(item.vendor || '');
     const { grandTotal } = computeItemPricing(item);
     setFormTotalPrice(grandTotal > 0 ? String(grandTotal) : '');
@@ -209,6 +214,7 @@ export default function InventoryPanel({
       location: formLocation.trim(),
       purchaseDate: formPurchaseDate || '',
       billNo: formBillNo.trim(),
+      billUrl: safeHttpUrl(formBillUrl),
       vendor: formVendor.trim(),
       totalPrice,
       unitPrice,
@@ -1070,6 +1076,18 @@ export default function InventoryPanel({
                               {[item.billNo, item.vendor].filter(Boolean).join(' · ')}
                             </div>
                           )}
+                          {safeHttpUrl(item.billUrl) && (
+                            <a
+                              href={safeHttpUrl(item.billUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-sky-600 hover:text-sky-800 hover:underline"
+                              title="Open scanned bill / invoice copy in Google Drive"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              View Bill
+                            </a>
+                          )}
                         </td>
                         <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
                           {canEdit && editingLocId === item.id ? (
@@ -1761,6 +1779,20 @@ export default function InventoryPanel({
                     className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  Bill / Invoice Copy (Google Drive Link)
+                </label>
+                <input
+                  type="url"
+                  maxLength={400}
+                  value={formBillUrl}
+                  onChange={(e) => setFormBillUrl(e.target.value)}
+                  placeholder="https://drive.google.com/file/d/..."
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                />
               </div>
 
               <div>

@@ -665,6 +665,7 @@ export function parseAssetExcel(
       '';
     const purchaseDate = mapped.purchasedate || mapped.date || '';
     const billNo = mapped.billno || mapped.invoiceno || mapped.bill || '';
+    const billUrl = safeHttpUrl(mapped.billurl || mapped.billlink || mapped.invoicelink || mapped.drivelink || '');
     const vendor = mapped.vendor || mapped.supplier || '';
     const unitPrice = Math.max(
       0,
@@ -681,6 +682,7 @@ export function parseAssetExcel(
       tftSerialNo,
       purchaseDate,
       billNo,
+      billUrl,
       vendor,
       unitPrice,
     };
@@ -716,12 +718,19 @@ export function computeItemPricing(item) {
   return { unitPrice, gstPercent: 0, baseTotal: grandTotal, gstAmount: 0, grandTotal };
 }
 
+export function safeHttpUrl(url) {
+  const str = String(url || '').trim();
+  if (!str) return '';
+  if (/^https?:\/\//i.test(str)) return str;
+  return '';
+}
+
 export function buildInventoryTemplateCsv() {
   const lines = [
-    ['Name', 'Item_Type', 'Category', 'Total_Qty', 'Damaged_Qty', 'Location', 'Purchase_Date', 'Bill_No', 'Vendor', 'Total_Price', 'Allow_Issue'],
-    ['ESP32 DevKit V1', 'Non-Consumable', 'Microcontrollers', '25', '1', 'Rack A · Box 1', '2026-10-15', 'INV-2026-101', 'Robu.in', '10500', 'Yes'],
-    ['Jumper Wires (M-M 40pcs)', 'Consumable', 'Cables & Tools', '50', '0', 'Rack B · Drawer 2', '2026-11-02', 'INV-2026-145', 'ElectronicsComp', '4250', 'Yes'],
-    ['HC-SR04 Ultrasonic Sensor', 'Non-Consumable', 'Sensors', '40', '2', 'Rack B · Box 4', '2026-11-10', 'INV-2026-160', 'Robu.in', '3800', 'No'],
+    ['Name', 'Item_Type', 'Category', 'Total_Qty', 'Damaged_Qty', 'Location', 'Purchase_Date', 'Bill_No', 'Bill_URL', 'Vendor', 'Total_Price', 'Allow_Issue'],
+    ['ESP32 DevKit V1', 'Non-Consumable', 'Microcontrollers', '25', '1', 'Rack A · Box 1', '2026-10-15', 'INV-2026-101', '', 'Robu.in', '10500', 'Yes'],
+    ['Jumper Wires (M-M 40pcs)', 'Consumable', 'Cables & Tools', '50', '0', 'Rack B · Drawer 2', '2026-11-02', 'INV-2026-145', '', 'ElectronicsComp', '4250', 'Yes'],
+    ['HC-SR04 Ultrasonic Sensor', 'Non-Consumable', 'Sensors', '40', '2', 'Rack B · Box 4', '2026-11-10', 'INV-2026-160', '', 'Robu.in', '3800', 'No'],
   ];
   return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
 }
@@ -758,6 +767,7 @@ export function parseInventoryExcel(arrayBuffer) {
     const location = mapped.location || mapped.rack || mapped.box || '';
     const purchaseDate = mapped.purchasedate || mapped.date || '';
     const billNo = mapped.billno || mapped.invoiceno || mapped.bill || mapped.invoice || '';
+    const billUrl = safeHttpUrl(mapped.billurl || mapped.billlink || mapped.invoicelink || mapped.drivelink || '');
     const vendor = mapped.vendor || mapped.supplier || '';
     const rawTotalPrice = Math.max(
       0,
@@ -779,6 +789,7 @@ export function parseInventoryExcel(arrayBuffer) {
       location,
       purchaseDate,
       billNo,
+      billUrl,
       vendor,
       totalPrice,
       unitPrice,

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Monitor, Save, Check, Lock, History, FileText, Cpu, AlertTriangle, ExternalLink, Send } from 'lucide-react';
-import { ECE_BENCH_EQUIPMENT, GRID_FIXTURES, LAB_TYPES, STATUS_LABELS, STATUS_STYLES, defaultBenchEquipment, isFixtureId, stationName } from '../utils/tracker';
+import { ECE_BENCH_EQUIPMENT, GRID_FIXTURES, LAB_TYPES, STATUS_LABELS, STATUS_STYLES, defaultBenchEquipment, isFixtureId, safeHttpUrl, stationName } from '../utils/tracker';
 
 const STATUS_OPTIONS = [
   { value: 'open', label: 'Open Issue', active: 'bg-[#FFF0F3] border-[#F84464] text-[#D91B42]' },
@@ -62,6 +62,7 @@ export default function EditorModal({
   const [amcVendor, setAmcVendor] = useState('');
   const [purchaseDate, setPurchaseDate] = useState('');
   const [billNo, setBillNo] = useState('');
+  const [billUrl, setBillUrl] = useState('');
   const [vendor, setVendor] = useState('');
   const [unitPrice, setUnitPrice] = useState('');
   const [sopUrl, setSopUrl] = useState('');
@@ -93,6 +94,7 @@ export default function EditorModal({
     setAmcVendor(asset?.amcVendor || '');
     setPurchaseDate(asset?.purchaseDate || '');
     setBillNo(asset?.billNo || '');
+    setBillUrl(asset?.billUrl || '');
     setVendor(asset?.vendor || '');
     setUnitPrice(asset?.unitPrice !== undefined && asset?.unitPrice !== '' ? String(asset.unitPrice) : '');
     setSopUrl(asset?.sopUrl || '');
@@ -139,6 +141,7 @@ export default function EditorModal({
       amcVendor: amcVendor.trim(),
       purchaseDate: purchaseDate || '',
       billNo: billNo.trim(),
+      billUrl: safeHttpUrl(billUrl),
       vendor: vendor.trim(),
       unitPrice: Math.max(0, parseFloat(unitPrice) || 0),
       sopUrl: sopUrl.trim(),
@@ -290,17 +293,30 @@ export default function EditorModal({
                     </div>
                   ))}
                 </div>
-                {asset?.sopUrl && (
-                  <a
-                    href={asset.sopUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-sky-200 bg-sky-50 text-xs font-semibold text-sky-700 hover:bg-sky-100"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    Open SOP / Safety Manual
-                  </a>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {safeHttpUrl(asset?.sopUrl) && (
+                    <a
+                      href={safeHttpUrl(asset.sopUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-sky-200 bg-sky-50 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Open SOP / Safety Manual
+                    </a>
+                  )}
+                  {safeHttpUrl(asset?.billUrl) && (
+                    <a
+                      href={safeHttpUrl(asset.billUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-semibold text-[#1EA83C] hover:bg-emerald-100"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      View Bill Copy (Drive)
+                    </a>
+                  )}
+                </div>
                 {labType === 'ece' && !isFixture && (
                   <div className="rounded-xl border border-slate-200 overflow-hidden">
                     <div className="bg-[#333545] text-white px-3.5 py-2 text-xs font-bold">
@@ -534,6 +550,19 @@ export default function EditorModal({
                       onChange={(e) => setUnitPrice(e.target.value)}
                       placeholder="e.g. 48500"
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Bill / Invoice Copy URL (Google Drive)
+                    </label>
+                    <input
+                      type="url"
+                      maxLength={400}
+                      value={billUrl}
+                      onChange={(e) => setBillUrl(e.target.value)}
+                      placeholder="https://drive.google.com/file/d/..."
+                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>
                   <div className="sm:col-span-2">
