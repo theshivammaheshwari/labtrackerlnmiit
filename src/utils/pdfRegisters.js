@@ -187,7 +187,7 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const titleMap = {
     Consumable: 'Consumable Stock Register',
-    'Non-Consumable': 'Non-Consumable Stock & Asset Register',
+    'Non-Consumable': 'Dead Stock Register (Non-Consumable Fixed Assets)',
     all: 'Complete Stock Register (Consumable & Non-Consumable)',
   };
   let y = addOfficialHeader(doc, titleMap[filterType] || titleMap.all, lab, bounds?.label || '');
@@ -237,6 +237,7 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
       item.billNo || '—',
       item.name || '',
       item.itemType || 'Non-Consumable',
+      item.location || '—',
       item.vendor || '—',
       total,
       avail,
@@ -249,20 +250,20 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
   autoTable(doc, {
     startY: y + 3,
     head: [
-      ['S.No.', 'Purchase Date', 'Bill No', 'Component / Item', 'Type', 'Vendor', 'Qty', 'Bal.', 'Unit Price', 'Total Price', 'Sign'],
+      ['S.No.', 'Purchase Date', 'Bill No', 'Description of Article', 'Type', 'Location / Room', 'Vendor', 'Qty', 'Bal.', 'Unit Price', 'Total Cost', 'Sign'],
     ],
     body: rows,
     theme: 'grid',
-    styles: { fontSize: 7.2, cellPadding: 1.8, textColor: [31, 37, 51] },
+    styles: { fontSize: 7.0, cellPadding: 1.7, textColor: [31, 37, 51] },
     headStyles: { fillColor: [51, 53, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [245, 245, 250] },
     columnStyles: {
       0: { halign: 'center', cellWidth: 10 },
-      6: { halign: 'right', cellWidth: 11 },
-      7: { halign: 'right', cellWidth: 11, fontStyle: 'bold' },
-      8: { halign: 'right', cellWidth: 20 },
-      9: { halign: 'right', cellWidth: 24, fontStyle: 'bold' },
-      10: { cellWidth: 18 },
+      7: { halign: 'right', cellWidth: 10 },
+      8: { halign: 'right', cellWidth: 10, fontStyle: 'bold' },
+      9: { halign: 'right', cellWidth: 19 },
+      10: { halign: 'right', cellWidth: 22, fontStyle: 'bold' },
+      11: { cellWidth: 16 },
     },
     margin: { left: 14, right: 14, bottom: 22 },
   });
@@ -645,50 +646,89 @@ export function downloadAuditReportPdf(lab, auditItems = [], auditMeta = {}) {
 export function downloadDeadStockRegisterPdf(lab, condemnedItems = []) {
   if (!condemnedItems.length) return false;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  let y = addOfficialHeader(doc, 'Condemned / Dead Stock Write-Off Register', lab);
+  let y = addOfficialHeader(doc, 'Condemned / Unserviceable Dead Stock Write-Off Register', lab);
 
   let totalValue = 0;
+  let totalRealized = 0;
   let totalQty = 0;
   for (const it of condemnedItems) {
     totalQty += Number(it.qty) || 0;
     totalValue += Number(it.totalValue) || 0;
+    totalRealized += Number(it.realizedAmount) || 0;
   }
 
-  y = addIndexSection(doc, y, 'DEAD STOCK SUMMARY', [
+  y = addIndexSection(doc, y, 'CONDEMNATION & WRITE-OFF SUMMARY', [
     [1, 'Total Condemned Entries', `${condemnedItems.length} entry(s)`, `Total Units: ${totalQty}`],
-    [2, 'Total Write-Off Value', `Rs. ${totalValue.toFixed(2)}`, 'Approved for Disposal / Write-off'],
+    [2, 'Original Book Value', `Rs. ${totalValue.toFixed(2)}`, 'Gross Asset Value'],
+    [3, 'Scrap / E-Waste Realized', `Rs. ${totalRealized.toFixed(2)}`, `Net Write-Off: Rs. ${Math.max(0, totalValue - totalRealized).toFixed(2)}`],
   ]);
 
   const rows = condemnedItems.map((it, idx) => [
     idx + 1,
     it.condemnedAt ? new Date(it.condemnedAt).toLocaleDateString() : '—',
-    it.name || '',
-    it.itemType || 'Non-Consumable',
-    it.billNo || '—',
-    it.purchaseDate || '—',
+    `${it.name || ''} (${it.itemType || 'Non-Consumable'})`,
+    [it.billNo, it.purchaseDate].filter(Boolean).join(' / ') || '—',
     it.qty || 0,
     it.totalValue ? `Rs.${Number(it.totalValue).toFixed(2)}` : '—',
-    it.reason || 'Obsolete / Beyond Repair',
-    it.condemnedBy || 'Lab In-Charge',
+    it.reason || 'Beyond Economical Repair',
+    it.disposalMode || 'Pending Disposal',
+    it.sanctionOrder || '—',
+    it.realizedAmount ? `Rs.${Number(it.realizedAmount).toFixed(2)}` : 'Rs.0.00',
+    '',
   ]);
 
   autoTable(doc, {
     startY: y,
-    head: [['S.No.', 'Condemned Date', 'Item Name', 'Type', 'Bill No', 'Purchase Date', 'Qty', 'Value', 'Reason', 'Recommended By']],
+    head: [['S.No.', 'Date', 'Item Description', 'Bill / Purchase', 'Qty', 'Book Value', 'Condition / Reason', 'Disposal Mode', 'Sanction Order', 'Realized', 'Sign']],
     body: rows,
     theme: 'grid',
-    styles: { fontSize: 7.4, cellPadding: 2, textColor: [31, 37, 51] },
+    styles: { fontSize: 6.9, cellPadding: 1.7, textColor: [31, 37, 51] },
     headStyles: { fillColor: [51, 53, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [245, 245, 250] },
     columnStyles: {
-      0: { halign: 'center', cellWidth: 11 },
-      6: { halign: 'right', cellWidth: 12 },
-      7: { halign: 'right', cellWidth: 22, fontStyle: 'bold' },
+      0: { halign: 'center', cellWidth: 9 },
+      4: { halign: 'right', cellWidth: 10 },
+      5: { halign: 'right', cellWidth: 20, fontStyle: 'bold' },
+      9: { halign: 'right', cellWidth: 18 },
+      10: { cellWidth: 16 },
     },
-    margin: { left: 14, right: 14, bottom: 22 },
+    margin: { left: 14, right: 14, bottom: 26 },
   });
 
+  // Add 3-way Condemnation Committee signature labels on last page
+  const pageCount = doc.internal.getNumberOfPages();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  doc.setPage(pageCount);
+  const lastY = Math.min(pageHeight - 28, (doc.lastAutoTable?.finalY || 60) + 16);
+  doc.setDrawColor(148, 163, 184);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(51, 53, 69);
+
+  doc.line(18, lastY + 8, 72, lastY + 8);
+  doc.text(`Prepared By: ${lab?.ownerName || 'Lab In-Charge'}`, 18, lastY + 13);
+
+  doc.line(pageWidth / 2 - 32, lastY + 8, pageWidth / 2 + 32, lastY + 8);
+  doc.text('Condemnation Committee / HOD', pageWidth / 2, lastY + 13, { align: 'center' });
+
+  doc.line(pageWidth - 78, lastY + 8, pageWidth - 18, lastY + 8);
+  doc.text('Approved By: Registrar / Store Officer', pageWidth - 78, lastY + 13);
+
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      `LNMIIT Central Lab Portal · Official Dead Stock Write-Off Register · Page ${i} of ${pageCount}`,
+      pageWidth / 2,
+      pageHeight - 8,
+      { align: 'center' }
+    );
+  }
+
   const safeName = (lab?.name || 'lab').replace(/\s+/g, '-').toLowerCase();
-  finalizeRegisterPdf(doc, lab, `${safeName}-dead-stock-register.pdf`);
+  doc.save(`${safeName}-dead-stock-writeoff-register.pdf`);
   return true;
 }

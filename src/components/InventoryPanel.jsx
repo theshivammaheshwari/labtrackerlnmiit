@@ -69,6 +69,12 @@ export default function InventoryPanel({
   const [editingLocId, setEditingLocId] = useState(null);
   const [editingLocVal, setEditingLocVal] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
+  const [condemnModal, setCondemnModal] = useState({ open: false, item: null });
+  const [condemnQty, setCondemnQty] = useState(1);
+  const [condemnReason, setCondemnReason] = useState('Beyond Economical Repair');
+  const [condemnDisposalMode, setCondemnDisposalMode] = useState('E-Waste');
+  const [condemnSanctionOrder, setCondemnSanctionOrder] = useState('');
+  const [condemnRealized, setCondemnRealized] = useState('0');
   const excelInputRef = useRef(null);
 
   // Item form state
@@ -254,15 +260,21 @@ export default function InventoryPanel({
       onToast('No units available to condemn.');
       return;
     }
-    const qtyInput = window.prompt(
-      `Condemn / Move "${item.name}" to Dead Stock.\nKitni quantity condemn karni hai? (Max ${maxQty})`,
-      String(maxQty)
-    );
-    if (qtyInput === null) return;
-    const qty = Math.min(maxQty, Math.max(1, parseInt(qtyInput, 10) || 0));
-    const reason =
-      window.prompt('Reason for condemnation:', 'Obsolete / Beyond Repair') ??
-      'Obsolete / Beyond Repair';
+    setCondemnQty(maxQty);
+    setCondemnReason('Beyond Economical Repair');
+    setCondemnDisposalMode('E-Waste');
+    setCondemnSanctionOrder('');
+    setCondemnRealized('0');
+    setCondemnModal({ open: true, item });
+  };
+
+  const handleCondemnSubmit = (e) => {
+    e.preventDefault();
+    const item = condemnModal.item;
+    if (!canEdit || !onSaveCondemned || !item) return;
+    const maxQty = Number(item.totalQty) || 0;
+    const qty = Math.min(maxQty, Math.max(1, Number(condemnQty) || 1));
+    const realizedAmount = Math.max(0, parseFloat(condemnRealized) || 0);
 
     const { unitPrice } = computeItemPricing(item);
     const entry = {
@@ -275,7 +287,10 @@ export default function InventoryPanel({
       qty,
       unitPrice,
       totalValue: qty * unitPrice,
-      reason: reason.trim() || 'Obsolete / Beyond Repair',
+      reason: condemnReason.trim() || 'Beyond Economical Repair',
+      disposalMode: condemnDisposalMode,
+      sanctionOrder: condemnSanctionOrder.trim(),
+      realizedAmount,
       condemnedAt: new Date().toISOString(),
       condemnedBy: ownerName || 'Lab In-Charge',
     };
@@ -297,7 +312,8 @@ export default function InventoryPanel({
 
     onSaveInventory(nextInventory, loans);
     onSaveCondemned([entry, ...condemnedItems]);
-    onToast(`Moved ${qty} × "${item.name}" to Dead Stock Register!`);
+    setCondemnModal({ open: false, item: null });
+    onToast(`Moved ${qty} × "${item.name}" to Condemned / Dead Stock Register!`);
   };
 
   const handleQuickAdjust = (item, field, delta) => {
@@ -791,10 +807,10 @@ export default function InventoryPanel({
                     else onToast('Non-Consumable Stock Register (PDF) downloaded!');
                   }}
                   className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
-                  title="Download Official Non-Consumable Stock Register (PDF)"
+                  title="Download Official Dead Stock Register (Non-Consumable Fixed Assets PDF)"
                 >
                   <Download className="w-3.5 h-3.5 text-[#F84464]" />
-                  Non-Consumable PDF
+                  Dead Stock (Assets) PDF
                 </button>
                 <button
                   type="button"
@@ -814,13 +830,13 @@ export default function InventoryPanel({
                   onClick={() => {
                     const ok = downloadDeadStockRegisterPdf(lab || { name: labName }, condemnedItems);
                     if (!ok) onToast('No condemned / dead stock items yet.');
-                    else onToast('Condemned / Dead Stock Register (PDF) downloaded!');
+                    else onToast('Condemned / Dead Stock Write-Off Register (PDF) downloaded!');
                   }}
                   className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
-                  title="Download Official Condemned / Dead Stock Register (PDF)"
+                  title="Download Official Condemned / Unserviceable Dead Stock Write-Off Register (PDF)"
                 >
                   <Download className="w-3.5 h-3.5 text-amber-400" />
-                  Dead Stock PDF
+                  Write-Off PDF
                 </button>
                 <input
                   ref={excelInputRef}
@@ -1233,8 +1249,11 @@ export default function InventoryPanel({
                     <th className="py-2.5 px-3 border-r border-white/10">Type</th>
                     <th className="py-2.5 px-3 border-r border-white/10">Bill / Purchase</th>
                     <th className="py-2.5 px-3 border-r border-white/10 text-right">Qty</th>
-                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Write-Off Value</th>
-                    <th className="py-2.5 px-3 border-r border-white/10">Reason</th>
+                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Book Value</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Condition / Reason</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Disposal Mode</th>
+                    <th className="py-2.5 px-3 border-r border-white/10">Sanction Order</th>
+                    <th className="py-2.5 px-3 border-r border-white/10 text-right">Realized</th>
                     <th className="py-2.5 px-3 border-r border-white/10">Condemned Date</th>
                   </tr>
                 </thead>
@@ -1259,6 +1278,17 @@ export default function InventoryPanel({
                       </td>
                       <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
                         {it.reason || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[10px] font-bold text-amber-800">
+                          {it.disposalMode || 'Pending'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-[11px] text-slate-600">
+                        {it.sanctionOrder || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-[#1EA83C] font-bold">
+                        ₹{Number(it.realizedAmount || 0).toFixed(0)}
                       </td>
                       <td className="py-2.5 px-3 border-r border-slate-200 text-slate-500">
                         {it.condemnedAt ? new Date(it.condemnedAt).toLocaleDateString() : '—'}
@@ -2067,6 +2097,125 @@ export default function InventoryPanel({
                 >
                   <ShoppingCart className="w-4 h-4" />
                   {canEdit ? 'Confirm Kit Issue' : 'Submit Kit Request'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {condemnModal.open && condemnModal.item && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F2533]/60 backdrop-blur-sm"
+          onClick={() => setCondemnModal({ open: false, item: null })}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 bg-[#333545] text-white">
+              <div>
+                <h3 className="text-base font-bold">Condemn / Write-Off to Dead Stock</h3>
+                <p className="text-xs text-slate-300">{condemnModal.item.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCondemnModal({ open: false, item: null })}
+                className="p-1 rounded-lg text-slate-300 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCondemnSubmit} className="p-6 space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold uppercase text-slate-500 mb-1">
+                    Qty to Condemn (Max {condemnModal.item.totalQty || 0}) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={condemnModal.item.totalQty || 1}
+                    value={condemnQty}
+                    onChange={(e) => setCondemnQty(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono font-bold text-[#1F2533]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold uppercase text-slate-500 mb-1">
+                    Disposal Mode
+                  </label>
+                  <select
+                    value={condemnDisposalMode}
+                    onChange={(e) => setCondemnDisposalMode(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                  >
+                    <option value="E-Waste">E-Waste</option>
+                    <option value="Scrap / Auction">Scrap / Auction</option>
+                    <option value="Write-Off / Destroyed">Write-Off / Destroyed</option>
+                    <option value="Pending Disposal">Pending Disposal</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold uppercase text-slate-500 mb-1">
+                  Condition / Reason for Condemnation *
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={120}
+                  value={condemnReason}
+                  onChange={(e) => setCondemnReason(e.target.value)}
+                  placeholder="e.g. Beyond Economical Repair / Obsolete"
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold uppercase text-slate-500 mb-1">
+                    Sanction Order No. &amp; Date
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={condemnSanctionOrder}
+                    onChange={(e) => setCondemnSanctionOrder(e.target.value)}
+                    placeholder="e.g. LNMIIT/2026/04"
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold uppercase text-slate-500 mb-1">
+                    Scrap / Realized Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={condemnRealized}
+                    onChange={(e) => setCondemnRealized(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setCondemnModal({ open: false, item: null })}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-sm font-semibold text-white"
+                >
+                  Move to Dead Stock
                 </button>
               </div>
             </form>
