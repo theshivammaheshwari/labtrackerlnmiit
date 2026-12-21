@@ -89,6 +89,7 @@ export default function InventoryPanel({
   const [formVendor, setFormVendor] = useState('');
   const [formTotalPrice, setFormTotalPrice] = useState('');
   const [formAmcExpiry, setFormAmcExpiry] = useState('');
+  const [formAllowIssue, setFormAllowIssue] = useState(false);
 
   // Issue form state
   const [borrowerName, setBorrowerName] = useState('');
@@ -169,6 +170,7 @@ export default function InventoryPanel({
     setFormVendor('');
     setFormTotalPrice('');
     setFormAmcExpiry('');
+    setFormAllowIssue(false);
     setItemModal({ open: true, item: null });
   };
 
@@ -185,6 +187,7 @@ export default function InventoryPanel({
     const { grandTotal } = computeItemPricing(item);
     setFormTotalPrice(grandTotal > 0 ? String(grandTotal) : '');
     setFormAmcExpiry(item.amcExpiryDate || '');
+    setFormAllowIssue(Boolean(item.allowIssue));
     setItemModal({ open: true, item });
   };
 
@@ -210,6 +213,7 @@ export default function InventoryPanel({
       totalPrice,
       unitPrice,
       amcExpiryDate: formAmcExpiry || '',
+      allowIssue: Boolean(formAllowIssue),
       updatedAt: now,
     };
 
@@ -354,9 +358,25 @@ export default function InventoryPanel({
     onToast(`Location updated for ${item.name}.`);
   };
 
+  const handleToggleAllowIssue = (item) => {
+    if (!canEdit) return;
+    const nextVal = !item.allowIssue;
+    const nextInventory = inventory.map((it) =>
+      it.id === item.id
+        ? { ...it, allowIssue: nextVal, updatedAt: new Date().toISOString() }
+        : it
+    );
+    onSaveInventory(nextInventory, loans);
+    onToast(
+      nextVal
+        ? `"${item.name}" is now Issuable to students/faculty.`
+        : `"${item.name}" is now Restricted.`
+    );
+  };
+
   const openIssueModal = (item) => {
-    if ((item.itemType || 'Non-Consumable') === 'Non-Consumable') {
-      onToast('Non-Consumable items cannot be issued.');
+    if (!item.allowIssue) {
+      onToast('This item is restricted by Lab Owner and cannot be issued.');
       return;
     }
     const issued = issuedMap[item.id] || 0;
@@ -424,8 +444,8 @@ export default function InventoryPanel({
 
   const toggleKitItem = (item, avail) => {
     if (!canEdit && !user) return;
-    if ((item.itemType || 'Non-Consumable') === 'Non-Consumable') {
-      onToast('Non-Consumable items cannot be issued.');
+    if (!item.allowIssue) {
+      onToast('This item is restricted by Lab Owner and cannot be issued.');
       return;
     }
     setKitCart((prev) => {
@@ -1147,7 +1167,25 @@ export default function InventoryPanel({
                         {(canEdit || user) && (
                           <td className="py-2 px-3">
                             <div className="flex items-center justify-center gap-1.5">
-                              {(item.itemType || 'Non-Consumable') !== 'Non-Consumable' ? (
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleAllowIssue(item)}
+                                  className={`px-2 py-1 rounded-full text-[10px] font-bold border transition-colors ${
+                                    item.allowIssue
+                                      ? 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/40 hover:bg-emerald-100'
+                                      : 'bg-slate-100 text-slate-500 border-slate-300 hover:bg-slate-200'
+                                  }`}
+                                  title={
+                                    item.allowIssue
+                                      ? 'Allowed for student/faculty issue — click to restrict'
+                                      : 'Restricted — click to allow issue/request'
+                                  }
+                                >
+                                  {item.allowIssue ? 'Issuable ✓' : 'Restricted'}
+                                </button>
+                              )}
+                              {item.allowIssue ? (
                                 <>
                                   <button
                                     type="button"
@@ -1182,14 +1220,14 @@ export default function InventoryPanel({
                                     )}
                                   </button>
                                 </>
-                              ) : (
+                              ) : !canEdit ? (
                                 <span
                                   className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-500"
-                                  title="Non-Consumable items cannot be issued"
+                                  title="Restricted by Lab Owner"
                                 >
-                                  Non-Issuable
+                                  Restricted
                                 </span>
-                              )}
+                              ) : null}
                               {canEdit && (
                                 <>
                                   <button
@@ -1752,6 +1790,16 @@ export default function InventoryPanel({
                   />
                 </div>
               </div>
+
+              <label className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-[#F5F5FA] px-3 py-2 text-xs font-semibold text-[#1F2533] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formAllowIssue}
+                  onChange={(e) => setFormAllowIssue(e.target.checked)}
+                  className="rounded border-slate-300 accent-[#1EA83C]"
+                />
+                <span>Allow Student / Faculty Issue &amp; Request (Issuable)</span>
+              </label>
 
               {(parseFloat(formTotalPrice) || 0) > 0 && (
                 <div className="rounded-lg bg-emerald-50 border border-[#1EA83C]/30 px-3.5 py-2 text-xs flex items-center justify-between">

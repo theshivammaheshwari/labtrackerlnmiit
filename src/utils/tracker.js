@@ -718,10 +718,10 @@ export function computeItemPricing(item) {
 
 export function buildInventoryTemplateCsv() {
   const lines = [
-    ['Name', 'Item_Type', 'Category', 'Total_Qty', 'Damaged_Qty', 'Location', 'Purchase_Date', 'Bill_No', 'Vendor', 'Total_Price'],
-    ['ESP32 DevKit V1', 'Non-Consumable', 'Microcontrollers', '25', '1', 'Rack A · Box 1', '2026-10-15', 'INV-2026-101', 'Robu.in', '10500'],
-    ['Jumper Wires (M-M 40pcs)', 'Consumable', 'Cables & Tools', '50', '0', 'Rack B · Drawer 2', '2026-11-02', 'INV-2026-145', 'ElectronicsComp', '4250'],
-    ['HC-SR04 Ultrasonic Sensor', 'Non-Consumable', 'Sensors', '40', '2', 'Rack B · Box 4', '2026-11-10', 'INV-2026-160', 'Robu.in', '3800'],
+    ['Name', 'Item_Type', 'Category', 'Total_Qty', 'Damaged_Qty', 'Location', 'Purchase_Date', 'Bill_No', 'Vendor', 'Total_Price', 'Allow_Issue'],
+    ['ESP32 DevKit V1', 'Non-Consumable', 'Microcontrollers', '25', '1', 'Rack A · Box 1', '2026-10-15', 'INV-2026-101', 'Robu.in', '10500', 'Yes'],
+    ['Jumper Wires (M-M 40pcs)', 'Consumable', 'Cables & Tools', '50', '0', 'Rack B · Drawer 2', '2026-11-02', 'INV-2026-145', 'ElectronicsComp', '4250', 'Yes'],
+    ['HC-SR04 Ultrasonic Sensor', 'Non-Consumable', 'Sensors', '40', '2', 'Rack B · Box 4', '2026-11-10', 'INV-2026-160', 'Robu.in', '3800', 'No'],
   ];
   return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
 }
@@ -766,6 +766,8 @@ export function parseInventoryExcel(arrayBuffer) {
     const fallbackUnit = Math.max(0, parseFloat(mapped.unitprice || mapped.price || mapped.rate || '0') || 0);
     const totalPrice = rawTotalPrice > 0 ? rawTotalPrice : totalQty * fallbackUnit;
     const unitPrice = totalQty > 0 ? totalPrice / totalQty : fallbackUnit;
+    const rawAllow = (mapped.allowissue || mapped.issuable || mapped.allowrequest || '').toLowerCase();
+    const allowIssue = rawAllow === 'yes' || rawAllow === 'true' || rawAllow === '1';
 
     items.push({
       id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -780,6 +782,7 @@ export function parseInventoryExcel(arrayBuffer) {
       vendor,
       totalPrice,
       unitPrice,
+      allowIssue,
       updatedAt: now,
     });
   }
