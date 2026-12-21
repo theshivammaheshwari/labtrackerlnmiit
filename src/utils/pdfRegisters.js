@@ -187,7 +187,7 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const titleMap = {
     Consumable: 'Consumable Stock Register',
-    'Non-Consumable': 'Dead Stock Register (Non-Consumable Fixed Assets)',
+    'Non-Consumable': 'Non-Consumable Stock & Fixed Asset Register',
     all: 'Complete Stock Register (Consumable & Non-Consumable)',
   };
   let y = addOfficialHeader(doc, titleMap[filterType] || titleMap.all, lab, bounds?.label || '');
@@ -646,7 +646,7 @@ export function downloadAuditReportPdf(lab, auditItems = [], auditMeta = {}) {
 export function downloadDeadStockRegisterPdf(lab, condemnedItems = []) {
   if (!condemnedItems.length) return false;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  let y = addOfficialHeader(doc, 'Condemned / Unserviceable Dead Stock Write-Off Register', lab);
+  let y = addOfficialHeader(doc, 'Dead Stock / Condemned Write-Off Register', lab);
 
   let totalValue = 0;
   let totalRealized = 0;

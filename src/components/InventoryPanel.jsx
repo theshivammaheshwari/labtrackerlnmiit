@@ -807,10 +807,10 @@ export default function InventoryPanel({
                     else onToast('Non-Consumable Stock Register (PDF) downloaded!');
                   }}
                   className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
-                  title="Download Official Dead Stock Register (Non-Consumable Fixed Assets PDF)"
+                  title="Download Official Non-Consumable Stock & Fixed Asset Register (PDF)"
                 >
                   <Download className="w-3.5 h-3.5 text-[#F84464]" />
-                  Dead Stock (Assets) PDF
+                  Non-Consumable PDF
                 </button>
                 <button
                   type="button"
@@ -830,13 +830,13 @@ export default function InventoryPanel({
                   onClick={() => {
                     const ok = downloadDeadStockRegisterPdf(lab || { name: labName }, condemnedItems);
                     if (!ok) onToast('No condemned / dead stock items yet.');
-                    else onToast('Condemned / Dead Stock Write-Off Register (PDF) downloaded!');
+                    else onToast('Dead Stock Write-Off Register (PDF) downloaded!');
                   }}
                   className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
-                  title="Download Official Condemned / Unserviceable Dead Stock Write-Off Register (PDF)"
+                  title="Download Official Dead Stock / Condemned Write-Off Register (PDF)"
                 >
                   <Download className="w-3.5 h-3.5 text-amber-400" />
-                  Write-Off PDF
+                  Dead Stock PDF
                 </button>
                 <input
                   ref={excelInputRef}
