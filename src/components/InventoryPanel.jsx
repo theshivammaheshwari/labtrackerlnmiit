@@ -835,6 +835,19 @@ export default function InventoryPanel({
                 <button
                   type="button"
                   onClick={() => {
+                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'all', exportFilter);
+                    if (!ok) onToast('No stock items match the selected period.');
+                    else onToast('Complete Combined Stock Register (PDF) downloaded!');
+                  }}
+                  className="px-2.5 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1 transition-colors shadow-sm"
+                  title="Download Combined Stock Register (Fixed Assets + Non-Consumable + Consumable PDF)"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Combined Stock PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     const ok = downloadIssueRegisterPdf(lab || { name: labName }, loans, canEdit, exportFilter);
                     if (!ok) onToast('No issue/return records match the selected period.');
                     else onToast('Official Issue/Return Register (PDF) downloaded!');
