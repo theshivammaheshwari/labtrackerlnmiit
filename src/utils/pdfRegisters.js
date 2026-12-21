@@ -6,6 +6,7 @@ import {
   FIXTURE_IDS,
   LAB_TYPES,
   STATUS_LABELS,
+  buildFloorMapFixedAssetRows,
   computeItemPricing,
   maskPhoneNumber,
   matchesDateFilter,
@@ -182,7 +183,11 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
   const filtered = bounds
     ? byType.filter((item) => matchesDateFilter(item.purchaseDate || item.updatedAt, bounds))
     : byType;
-  if (!filtered.length) return false;
+  const floorRows =
+    filterType === 'Non-Consumable' || filterType === 'all'
+      ? buildFloorMapFixedAssetRows(lab, dateFilter)
+      : [];
+  if (!filtered.length && !floorRows.length) return false;
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const titleMap = {
@@ -192,22 +197,57 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
   };
   let y = addOfficialHeader(doc, titleMap[filterType] || titleMap.all, lab, bounds?.label || '');
 
-  // Group by category for proper Index
-  const sorted = [...filtered].sort((a, b) =>
+  // Combine Inventory items + Floor Map Fixed Assets into unified register rows
+  const sortedInv = [...filtered].sort((a, b) =>
     (a.category || '').localeCompare(b.category || '') || (a.name || '').localeCompare(b.name || '')
   );
 
+  const combinedEntries = [
+    ...floorRows.map((fr) => ({
+      category: fr.category,
+      purchaseDate: fr.purchaseDate || '—',
+      billNo: fr.billNo || '—',
+      name: `${fr.name} (${fr.stations.length <= 3 ? fr.stations.join(', ') : `${fr.stations[0]} – ${fr.stations[fr.stations.length - 1]}`})`,
+      itemType: 'Fixed Asset',
+      location: fr.location || '—',
+      vendor: fr.vendor || '—',
+      total: fr.qty,
+      avail: fr.workingQty,
+      unitPrice: fr.unitPrice,
+      grandTotal: fr.totalValue,
+    })),
+    ...sortedInv.map((item) => {
+      const total = Number(item.totalQty) || 0;
+      const damaged = Number(item.damagedQty) || 0;
+      const issued = issuedMap[item.id] || 0;
+      const avail = Math.max(0, total - damaged - issued);
+      const { unitPrice, grandTotal } = computeItemPricing(item);
+      return {
+        category: item.category || 'Other',
+        purchaseDate: item.purchaseDate || (item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '—'),
+        billNo: item.billNo || '—',
+        name: item.name || '',
+        itemType: item.itemType || 'Non-Consumable',
+        location: item.location || '—',
+        vendor: item.vendor || '—',
+        total,
+        avail,
+        unitPrice,
+        grandTotal,
+      };
+    }),
+  ];
+
   const catSummary = {};
   let grandTotalAll = 0;
-  sorted.forEach((item, idx) => {
-    const cat = item.category || 'Other';
-    const { grandTotal } = computeItemPricing(item);
-    grandTotalAll += grandTotal;
+  combinedEntries.forEach((entry, idx) => {
+    const cat = entry.category || 'Other';
+    grandTotalAll += entry.grandTotal;
     if (!catSummary[cat]) {
       catSummary[cat] = { count: 0, start: idx + 1, end: idx + 1, value: 0 };
     }
     catSummary[cat].count += 1;
-    catSummary[cat].value += grandTotal;
+    catSummary[cat].value += entry.grandTotal;
     catSummary[cat].end = idx + 1;
   });
 
@@ -225,27 +265,20 @@ export function downloadStockRegisterPdf(lab, inventory = [], issuedMap = {}, fi
   doc.setTextColor(31, 37, 51);
   doc.text(`STOCK REGISTER ENTRIES (Grand Total Value: Rs. ${grandTotalAll.toFixed(2)})`, 14, y);
 
-  const rows = sorted.map((item, idx) => {
-    const total = Number(item.totalQty) || 0;
-    const damaged = Number(item.damagedQty) || 0;
-    const issued = issuedMap[item.id] || 0;
-    const avail = Math.max(0, total - damaged - issued);
-    const { unitPrice, grandTotal } = computeItemPricing(item);
-    return [
-      idx + 1,
-      item.purchaseDate || (item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '—'),
-      item.billNo || '—',
-      item.name || '',
-      item.itemType || 'Non-Consumable',
-      item.location || '—',
-      item.vendor || '—',
-      total,
-      avail,
-      unitPrice > 0 ? `Rs.${unitPrice.toFixed(2)}` : '—',
-      grandTotal > 0 ? `Rs.${grandTotal.toFixed(2)}` : '—',
-      '',
-    ];
-  });
+  const rows = combinedEntries.map((entry, idx) => [
+    idx + 1,
+    entry.purchaseDate,
+    entry.billNo,
+    entry.name,
+    entry.itemType,
+    entry.location,
+    entry.vendor,
+    entry.total,
+    entry.avail,
+    entry.unitPrice > 0 ? `Rs.${entry.unitPrice.toFixed(2)}` : '—',
+    entry.grandTotal > 0 ? `Rs.${entry.grandTotal.toFixed(2)}` : '—',
+    '',
+  ]);
 
   autoTable(doc, {
     startY: y + 3,

@@ -430,24 +430,28 @@ export function buildAssetTemplateCsv(totalPcs = DEFAULT_TOTAL_PCS, labType = 'c
         'Asset_No',
         'Serial_No',
         'Model_Make',
+        'Unit_Price',
         'Bench_Asset_Code',
+        'Purchase_Date',
+        'Bill_No',
+        'Vendor',
         'Next_Calibration_Due',
         'SOP_URL',
       ],
-      ['Bench 01', 'KPS', 'Klystron Power Supply', '1', 'OK', 'LNMIIT-ECE-B01-KPS', 'SN-KPS-001', 'Scientech ST4261', 'LNMIIT-ECE-B01', '2027-06-30', ''],
-      ['Bench 01', 'GPS', 'Gunn Power Supply', '1', 'OK', 'LNMIIT-ECE-B01-GPS', 'SN-GPS-001', 'Scientech ST4262', 'LNMIIT-ECE-B01', '2027-06-30', ''],
-      ['Bench 01', 'SS', 'Slotted Section', '1', 'OK', 'LNMIIT-ECE-B01-SS', 'SN-SS-001', 'X-Band Waveguide', 'LNMIIT-ECE-B01', '2027-06-30', ''],
-      ['Bench 01', 'VSWR', 'Voltage Standing Wave Ratio', '1', 'OK', 'LNMIIT-ECE-B01-VSWR', 'SN-VSWR-001', 'Scientech VSWR-10', 'LNMIIT-ECE-B01', '2027-06-30', ''],
-      ['Bench 01', 'DFM', 'Digital Frequency Meter', '1', 'OK', 'LNMIIT-ECE-B01-DFM', 'SN-DFM-001', 'X-Band DFM', 'LNMIIT-ECE-B01', '2027-06-30', ''],
-      ['Bench 01', 'CRO', 'Cathode Ray Oscilloscope', '1', 'OK', 'LNMIIT-ECE-B01-CRO', 'SN-CRO-001', 'Tektronix TBS1052B', 'LNMIIT-ECE-B01', '2027-06-30', ''],
-      ['Bench 01', 'VNA', 'Vector Network Analyzer', '2', 'OK', 'LNMIIT-ECE-B01-VNA1, VNA2', 'SN-VNA-001, 002', 'Keysight E5061B', 'LNMIIT-ECE-B01', '2027-06-30', ''],
+      ['Bench 01', 'KPS', 'Klystron Power Supply', '1', 'OK', 'LNMIIT-ECE-B01-KPS', 'SN-KPS-001', 'Scientech ST4261', '12000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Scientech', '2027-06-30', ''],
+      ['Bench 01', 'GPS', 'Gunn Power Supply', '1', 'OK', 'LNMIIT-ECE-B01-GPS', 'SN-GPS-001', 'Scientech ST4262', '11500', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Scientech', '2027-06-30', ''],
+      ['Bench 01', 'SS', 'Slotted Section', '1', 'OK', 'LNMIIT-ECE-B01-SS', 'SN-SS-001', 'X-Band Waveguide', '8500', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Scientech', '2027-06-30', ''],
+      ['Bench 01', 'VSWR', 'Voltage Standing Wave Ratio', '1', 'OK', 'LNMIIT-ECE-B01-VSWR', 'SN-VSWR-001', 'Scientech VSWR-10', '9000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Scientech', '2027-06-30', ''],
+      ['Bench 01', 'DFM', 'Digital Frequency Meter', '1', 'OK', 'LNMIIT-ECE-B01-DFM', 'SN-DFM-001', 'X-Band DFM', '14000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Scientech', '2027-06-30', ''],
+      ['Bench 01', 'CRO', 'Cathode Ray Oscilloscope', '1', 'OK', 'LNMIIT-ECE-B01-CRO', 'SN-CRO-001', 'Tektronix TBS1052B', '28000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Tektronix', '2027-06-30', ''],
+      ['Bench 01', 'VNA', 'Vector Network Analyzer', '2', 'OK', 'LNMIIT-ECE-B01-VNA1, VNA2', 'SN-VNA-001, 002', 'Keysight E5061B', '185000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Keysight', '2027-06-30', ''],
     ];
     return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
   }
   const lines = [
-    ['PC', 'IP_Address', 'OS', 'Asset_Code', 'CPU_Model', 'CPU_Serial_No', 'TFT_Model', 'TFT_Serial_No'],
-    ['PC 01', '172.16.1.101', 'Dual Boot (Windows / Ubuntu)', 'LNMIIT-CSE-001', 'HP ProDesk 400 G7', 'CPU-SN-12345', 'HP P22v G4', 'TFT-SN-67890'],
-    ['PC 02', '172.16.1.102', 'Ubuntu', 'LNMIIT-CSE-002', 'HP ProDesk 400 G7', 'CPU-SN-12346', 'HP P22v G4', 'TFT-SN-67891'],
+    ['PC', 'IP_Address', 'OS', 'Asset_Code', 'CPU_Model', 'CPU_Serial_No', 'TFT_Model', 'TFT_Serial_No', 'Purchase_Date', 'Bill_No', 'Vendor', 'Unit_Price'],
+    ['PC 01', '172.16.1.101', 'Dual Boot (Windows / Ubuntu)', 'LNMIIT-CSE-001', 'HP ProDesk 400 G7', 'CPU-SN-12345', 'HP P22v G4', 'TFT-SN-67890', '2025-07-10', 'INV-CSE-101', 'HP India', '48500'],
+    ['PC 02', '172.16.1.102', 'Ubuntu', 'LNMIIT-CSE-002', 'HP ProDesk 400 G7', 'CPU-SN-12346', 'HP P22v G4', 'TFT-SN-67891', '2025-07-10', 'INV-CSE-101', 'HP India', '48500'],
   ];
   return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
 }
@@ -468,7 +472,11 @@ export function buildAssetsExportCsv(assetsMap = {}, totalPcs = DEFAULT_TOTAL_PC
         'Asset_No',
         'Serial_No',
         'Model_Make',
+        'Unit_Price',
         'Bench_Asset_Code',
+        'Purchase_Date',
+        'Bill_No',
+        'Vendor',
         'Next_Calibration_Due',
         'SOP_URL',
       ],
@@ -487,7 +495,11 @@ export function buildAssetsExportCsv(assetsMap = {}, totalPcs = DEFAULT_TOTAL_PC
           slot.assetNo || '',
           slot.serialNo || '',
           slot.model || '',
+          slot.unitPrice ?? '',
           a.assetCode || '',
+          a.purchaseDate || '',
+          a.billNo || '',
+          a.vendor || '',
           a.nextCalibrationDate || '',
           a.sopUrl || '',
         ]);
@@ -505,6 +517,10 @@ export function buildAssetsExportCsv(assetsMap = {}, totalPcs = DEFAULT_TOTAL_PC
       'CPU_Serial_No',
       'TFT_Model',
       'TFT_Serial_No',
+      'Purchase_Date',
+      'Bill_No',
+      'Vendor',
+      'Unit_Price',
       'Next_Calibration_Due',
       'SOP_URL',
     ],
@@ -520,6 +536,10 @@ export function buildAssetsExportCsv(assetsMap = {}, totalPcs = DEFAULT_TOTAL_PC
       a.cpuSerialNo || a.serialNo || '',
       a.tftModel || '',
       a.tftSerialNo || '',
+      a.purchaseDate || '',
+      a.billNo || '',
+      a.vendor || '',
+      a.unitPrice ?? '',
       a.nextCalibrationDate || '',
       a.sopUrl || '',
     ]);
@@ -578,15 +598,29 @@ export function parseAssetExcel(
 
       const qtyVal = mapped.qty !== '' ? Math.max(0, Number(mapped.qty) || 0) : eq.defaultQty;
       const statusVal = (mapped.status || '').toLowerCase() === 'faulty' ? 'faulty' : 'ok';
+      const rawUnitPrice = Math.max(
+        0,
+        parseFloat(mapped.unitprice || mapped.price || mapped.cost || '0') || 0
+      );
       nextAssets[benchId].benchItems[eq.code] = {
         qty: qtyVal,
         status: statusVal,
         assetNo: mapped.assetno || mapped.assetcode || mapped.asset || '',
         serialNo: mapped.serialno || mapped.serialnumber || mapped.sn || '',
         model: mapped.modelmake || mapped.model || mapped.make || '',
+        unitPrice: rawUnitPrice,
       };
 
       if (mapped.benchassetcode) nextAssets[benchId].assetCode = mapped.benchassetcode;
+      if (mapped.purchasedate || mapped.date) {
+        nextAssets[benchId].purchaseDate = mapped.purchasedate || mapped.date;
+      }
+      if (mapped.billno || mapped.bill || mapped.invoiceno) {
+        nextAssets[benchId].billNo = mapped.billno || mapped.bill || mapped.invoiceno;
+      }
+      if (mapped.vendor || mapped.supplier) {
+        nextAssets[benchId].vendor = mapped.vendor || mapped.supplier;
+      }
       if (mapped.nextcalibrationdue) nextAssets[benchId].nextCalibrationDate = mapped.nextcalibrationdue;
       if (mapped.sopurl) nextAssets[benchId].sopUrl = mapped.sopurl;
       matchedBenches.add(benchId);
@@ -629,6 +663,13 @@ export function parseAssetExcel(
       mapped.monitorserialno ||
       mapped.monitorserial ||
       '';
+    const purchaseDate = mapped.purchasedate || mapped.date || '';
+    const billNo = mapped.billno || mapped.invoiceno || mapped.bill || '';
+    const vendor = mapped.vendor || mapped.supplier || '';
+    const unitPrice = Math.max(
+      0,
+      parseFloat(mapped.unitprice || mapped.price || mapped.cost || '0') || 0
+    );
 
     nextAssets[pcId] = {
       ip,
@@ -638,6 +679,10 @@ export function parseAssetExcel(
       cpuSerialNo,
       tftModel,
       tftSerialNo,
+      purchaseDate,
+      billNo,
+      vendor,
+      unitPrice,
     };
     matchedCount++;
   }
@@ -1214,4 +1259,124 @@ export function getLabTimetableEntries(lab) {
     }
   }
   return list;
+}
+
+export function buildFloorMapFixedAssetRows(lab, dateFilter = null) {
+  if (!lab) return [];
+  const bounds = resolveDateFilterBounds(dateFilter);
+  const labType = lab.labType || 'computer';
+  const totalPcs = lab.totalPcs || DEFAULT_TOTAL_PCS;
+  const assets = lab.assets || {};
+  const records = lab.records || {};
+  const unitLabel = LAB_TYPES[labType]?.unitLabel || 'PC';
+  const groups = new Map();
+
+  if (labType === 'ece') {
+    for (let id = 1; id <= totalPcs; id++) {
+      const a = assets[id] || {};
+      if (a.condemned) continue;
+      if (bounds && !matchesDateFilter(a.purchaseDate, bounds)) continue;
+      const benchItems = a.benchItems || defaultBenchEquipment();
+      for (const eq of ECE_BENCH_EQUIPMENT) {
+        const slot = benchItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
+        const qty = Number(slot.qty) || 0;
+        if (qty <= 0) continue;
+        const unitPrice = Math.max(0, Number(slot.unitPrice) || 0);
+        const model = slot.model || '';
+        const billNo = a.billNo || '';
+        const purchaseDate = a.purchaseDate || '';
+        const vendor = a.vendor || '';
+        const key = `${eq.code}||${model}||${billNo}||${purchaseDate}||${unitPrice}`;
+        if (!groups.has(key)) {
+          groups.set(key, {
+            name: `${eq.name} (${eq.code})${model ? ` · ${model}` : ''}`,
+            category: 'Floor Map (ECE Bench)',
+            purchaseDate,
+            billNo,
+            vendor,
+            location: lab.location || '',
+            qty: 0,
+            workingQty: 0,
+            unitPrice,
+            totalValue: 0,
+            stations: [],
+          });
+        }
+        const g = groups.get(key);
+        g.qty += qty;
+        if (slot.status !== 'faulty') g.workingQty += qty;
+        g.totalValue += qty * unitPrice;
+        g.stations.push(stationName(id, labType));
+      }
+    }
+  } else {
+    for (let id = 1; id <= totalPcs; id++) {
+      const a = assets[id] || {};
+      if (a.condemned) continue;
+      if (bounds && !matchesDateFilter(a.purchaseDate, bounds)) continue;
+      const unitPrice = Math.max(0, Number(a.unitPrice) || 0);
+      const model = a.cpuModel || a.tftModel || `${unitLabel} System`;
+      const billNo = a.billNo || '';
+      const purchaseDate = a.purchaseDate || '';
+      const vendor = a.vendor || '';
+      const key = `${model}||${billNo}||${purchaseDate}||${unitPrice}`;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          name: model,
+          category: `Floor Map (${unitLabel}s)`,
+          purchaseDate,
+          billNo,
+          vendor,
+          location: lab.location || '',
+          qty: 0,
+          workingQty: 0,
+          unitPrice,
+          totalValue: 0,
+          stations: [],
+        });
+      }
+      const g = groups.get(key);
+      g.qty += 1;
+      const st = records[id]?.status || 'ok';
+      if (st !== 'open' && st !== 'progress') g.workingQty += 1;
+      g.totalValue += unitPrice;
+      g.stations.push(stationName(id, labType));
+    }
+  }
+
+  for (const fxId of FIXTURE_IDS) {
+    const a = assets[fxId];
+    if (!a || a.condemned) continue;
+    const unitPrice = Math.max(0, Number(a.unitPrice) || 0);
+    if (!unitPrice && !a.assetCode && !a.cpuModel) continue;
+    if (bounds && !matchesDateFilter(a.purchaseDate, bounds)) continue;
+    const fxLabel = GRID_FIXTURES[fxId]?.label || fxId;
+    groups.set(`fx_${fxId}`, {
+      name: `${fxLabel}${a.cpuModel ? ` · ${a.cpuModel}` : ''}`,
+      category: 'Floor Map (Fixtures)',
+      purchaseDate: a.purchaseDate || '',
+      billNo: a.billNo || '',
+      vendor: a.vendor || '',
+      location: lab.location || '',
+      qty: 1,
+      workingQty: (records[fxId]?.status || 'ok') === 'ok' ? 1 : 0,
+      unitPrice,
+      totalValue: unitPrice,
+      stations: [fxLabel],
+    });
+  }
+
+  return Array.from(groups.values());
+}
+
+export function computeLabTotalAssetValue(lab) {
+  const floorRows = buildFloorMapFixedAssetRows(lab);
+  const floorMapValue = floorRows.reduce((sum, r) => sum + (Number(r.totalValue) || 0), 0);
+  const inventory = Array.isArray(lab?.inventory) ? lab.inventory : [];
+  const inventoryValue = inventory.reduce((sum, item) => sum + computeItemPricing(item).grandTotal, 0);
+  return {
+    floorMapValue,
+    inventoryValue,
+    totalValue: floorMapValue + inventoryValue,
+  };
 }

@@ -2912,6 +2912,44 @@ export default function App() {
         onClose={() => setEditingPcId(null)}
         onSave={handleSavePc}
         onSaveAsset={handleSaveAsset}
+        onCondemnStation={async (pcId, info) => {
+          if (!canEdit || !selectedLab?.id) return;
+          const prevAsset = assetsMap[pcId] || {};
+          const nextAssets = {
+            ...assetsMap,
+            [pcId]: { ...prevAsset, condemned: true },
+          };
+          const deadEntry = {
+            id: `dead_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            name: info.name,
+            itemType: 'Fixed Asset',
+            category: 'Floor Map',
+            billNo: info.billNo || '',
+            purchaseDate: info.purchaseDate || '',
+            qty: 1,
+            unitPrice: info.unitPrice || 0,
+            totalValue: info.unitPrice || 0,
+            reason: info.reason || 'Obsolete / Beyond Repair',
+            disposalMode: 'Pending Disposal',
+            sanctionOrder: '',
+            realizedAmount: 0,
+            condemnedAt: new Date().toISOString(),
+            condemnedBy: selectedLab.ownerName || user?.displayName || 'Lab In-Charge',
+          };
+          const nextCondemned = [deadEntry, ...(selectedLab.condemnedItems || [])];
+          try {
+            await updateDoc(doc(db, 'labs', selectedLab.id), {
+              assets: nextAssets,
+              condemnedItems: nextCondemned,
+              updatedAt: new Date().toISOString(),
+            });
+            setEditingPcId(null);
+            showToast(`${stationName(pcId, labType)} moved to Dead Stock Register!`);
+          } catch (err) {
+            console.error('Condemn station error:', err);
+            showToast('Could not move to Dead Stock.');
+          }
+        }}
         onReportIssue={handleReportIssue}
       />
 

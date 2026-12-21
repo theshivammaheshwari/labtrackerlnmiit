@@ -12,7 +12,7 @@ import {
 import {
   DEFAULT_TOTAL_PCS,
   LAB_TYPES,
-  computeItemPricing,
+  computeLabTotalAssetValue,
   stationName,
 } from '../utils/tracker';
 
@@ -46,10 +46,7 @@ export default function AllLabsOverviewModal({
         }
 
         const inventory = Array.isArray(lab.inventory) ? lab.inventory : [];
-        let inventoryValue = 0;
-        for (const item of inventory) {
-          inventoryValue += computeItemPricing(item).grandTotal;
-        }
+        const { totalValue: inventoryValue } = computeLabTotalAssetValue(lab);
 
         const loans = Array.isArray(lab.inventoryLoans) ? lab.inventoryLoans : [];
         const overdueLoans = loans.filter(

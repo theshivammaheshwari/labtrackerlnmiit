@@ -26,6 +26,7 @@ export default function EditorModal({
   onClose,
   onSave,
   onSaveAsset,
+  onCondemnStation,
   onReportIssue,
 }) {
   const isFixture = isFixtureId(pcId);
@@ -59,6 +60,10 @@ export default function EditorModal({
   const [nextCalibrationDate, setNextCalibrationDate] = useState('');
   const [amcExpiryDate, setAmcExpiryDate] = useState('');
   const [amcVendor, setAmcVendor] = useState('');
+  const [purchaseDate, setPurchaseDate] = useState('');
+  const [billNo, setBillNo] = useState('');
+  const [vendor, setVendor] = useState('');
+  const [unitPrice, setUnitPrice] = useState('');
   const [sopUrl, setSopUrl] = useState('');
   const [benchItems, setBenchItems] = useState(() => defaultBenchEquipment());
 
@@ -86,6 +91,10 @@ export default function EditorModal({
     setNextCalibrationDate(asset?.nextCalibrationDate || '');
     setAmcExpiryDate(asset?.amcExpiryDate || '');
     setAmcVendor(asset?.amcVendor || '');
+    setPurchaseDate(asset?.purchaseDate || '');
+    setBillNo(asset?.billNo || '');
+    setVendor(asset?.vendor || '');
+    setUnitPrice(asset?.unitPrice !== undefined && asset?.unitPrice !== '' ? String(asset.unitPrice) : '');
     setSopUrl(asset?.sopUrl || '');
     setBenchItems(asset?.benchItems || defaultBenchEquipment());
   }, [pcId, entry, asset, defaultPersonName, defaultDepartment]);
@@ -128,6 +137,10 @@ export default function EditorModal({
       nextCalibrationDate: nextCalibrationDate || '',
       amcExpiryDate: amcExpiryDate || '',
       amcVendor: amcVendor.trim(),
+      purchaseDate: purchaseDate || '',
+      billNo: billNo.trim(),
+      vendor: vendor.trim(),
+      unitPrice: Math.max(0, parseFloat(unitPrice) || 0),
       sopUrl: sopUrl.trim(),
       ...(labType === 'ece' && !isFixture ? { benchItems } : {}),
     });
@@ -245,6 +258,9 @@ export default function EditorModal({
                         { label: 'Next Calibration / Service', value: asset?.nextCalibrationDate, mono: true },
                         { label: 'Warranty / AMC Expiry', value: asset?.amcExpiryDate, mono: true },
                         { label: 'AMC / Vendor Contact', value: asset?.amcVendor },
+                        { label: 'Purchase Date', value: asset?.purchaseDate, mono: true },
+                        { label: 'Bill / Invoice No', value: asset?.billNo, mono: true },
+                        { label: 'Purchase Price (₹)', value: asset?.unitPrice > 0 ? `₹${asset.unitPrice}` : '' , mono: true },
                       ]
                     : [
                         { label: 'Equipment / Instrument Model', value: asset?.cpuModel },
@@ -253,6 +269,9 @@ export default function EditorModal({
                         { label: 'Next Calibration / Service', value: asset?.nextCalibrationDate, mono: true },
                         { label: 'Warranty / AMC Expiry', value: asset?.amcExpiryDate, mono: true },
                         { label: 'AMC / Vendor Contact', value: asset?.amcVendor },
+                        { label: 'Purchase Date', value: asset?.purchaseDate, mono: true },
+                        { label: 'Bill / Invoice No', value: asset?.billNo, mono: true },
+                        { label: 'Purchase Price (₹)', value: asset?.unitPrice > 0 ? `₹${asset.unitPrice}` : '' , mono: true },
                         { label: 'Secondary Unit / Probe', value: asset?.tftModel },
                         { label: 'Secondary Serial No', value: asset?.tftSerialNo, mono: true },
                       ]
@@ -466,6 +485,57 @@ export default function EditorModal({
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Purchase Date
+                    </label>
+                    <input
+                      type="date"
+                      value={purchaseDate}
+                      onChange={(e) => setPurchaseDate(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Bill / Invoice No
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={billNo}
+                      onChange={(e) => setBillNo(e.target.value)}
+                      placeholder="e.g. INV-2025-101"
+                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Vendor / Supplier
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={vendor}
+                      onChange={(e) => setVendor(e.target.value)}
+                      placeholder="e.g. HP India"
+                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Purchase Price (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={unitPrice}
+                      onChange={(e) => setUnitPrice(e.target.value)}
+                      placeholder="e.g. 48500"
+                      className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                    />
+                  </div>
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                       SOP / Safety Manual URL
@@ -545,7 +615,7 @@ export default function EditorModal({
                                 </button>
                               </div>
                             </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                               <input
                                 type="text"
                                 maxLength={80}
@@ -585,6 +655,20 @@ export default function EditorModal({
                                 placeholder="Model / Make"
                                 className="rounded border border-slate-200 bg-[#F5F5FA] px-2 py-1 text-[11px] text-[#1F2533] focus:outline-none focus:ring-1 focus:ring-[#F84464]/50 focus:bg-white"
                               />
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                value={slot.unitPrice ?? ''}
+                                onChange={(e) =>
+                                  setBenchItems((prev) => ({
+                                    ...prev,
+                                    [eq.code]: { ...slot, unitPrice: e.target.value },
+                                  }))
+                                }
+                                placeholder="Unit Price (₹)"
+                                className="rounded border border-slate-200 bg-[#F5F5FA] px-2 py-1 text-[11px] font-mono text-[#1F2533] focus:outline-none focus:ring-1 focus:ring-[#F84464]/50 focus:bg-white"
+                              />
                             </div>
                           </div>
                         );
@@ -592,21 +676,51 @@ export default function EditorModal({
                     </div>
                   </div>
                 )}
-                <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-sm font-semibold text-white shadow-sm flex items-center gap-2"
-                  >
-                    <Save className="w-4 h-4" />
-                    Save Config
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                  {onCondemnStation && !asset?.condemned ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const reason = window.prompt(
+                          `Move "${titleName}" to Dead Stock Register?\nReason:`,
+                          'Beyond Economical Repair / Obsolete'
+                        );
+                        if (reason === null) return;
+                        onCondemnStation(pcId, {
+                          name: `${titleName}${cpuModel ? ` (${cpuModel})` : ''}`,
+                          billNo: billNo.trim(),
+                          purchaseDate: purchaseDate || '',
+                          unitPrice: Math.max(0, parseFloat(unitPrice) || 0),
+                          reason: reason.trim() || 'Beyond Economical Repair / Obsolete',
+                        });
+                      }}
+                      className="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-900"
+                    >
+                      Move to Dead Stock
+                    </button>
+                  ) : asset?.condemned ? (
+                    <span className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-bold text-[#D91B42]">
+                      Marked in Dead Stock
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-sm font-semibold text-white shadow-sm flex items-center gap-2"
+                    >
+                      <Save className="w-4 h-4" />
+                      Save Config
+                    </button>
+                  </div>
                 </div>
               </form>
             )
