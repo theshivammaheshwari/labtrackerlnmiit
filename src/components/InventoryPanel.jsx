@@ -21,6 +21,7 @@ import {
   Send,
   XCircle,
   ExternalLink,
+  ArrowLeftRight,
 } from 'lucide-react';
 import {
   INVENTORY_CATEGORIES,
@@ -43,6 +44,7 @@ import {
 export default function InventoryPanel({
   lab,
   labName,
+  allLabs = [],
   inventory = [],
   loans = [],
   condemnedItems = [],
@@ -55,6 +57,7 @@ export default function InventoryPanel({
   ownerEmail,
   onSaveInventory,
   onSaveCondemned,
+  onTransferItem,
   onSubmitRequest,
   onApproveRequest,
   onRejectRequest,
@@ -77,6 +80,10 @@ export default function InventoryPanel({
   const [condemnDisposalMode, setCondemnDisposalMode] = useState('E-Waste');
   const [condemnSanctionOrder, setCondemnSanctionOrder] = useState('');
   const [condemnRealized, setCondemnRealized] = useState('0');
+  const [transferModal, setTransferModal] = useState({ open: false, item: null });
+  const [transferTargetLabId, setTransferTargetLabId] = useState('');
+  const [transferQty, setTransferQty] = useState(1);
+  const [transferNote, setTransferNote] = useState('');
   const excelInputRef = useRef(null);
 
   // Item form state
@@ -1277,6 +1284,22 @@ export default function InventoryPanel({
                                   >
                                     Dead
                                   </button>
+                                  {onTransferItem && allLabs.filter((l) => l.id !== lab?.id).length > 0 && avail > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const others = allLabs.filter((l) => l.id !== lab?.id);
+                                        setTransferTargetLabId(others[0]?.id || '');
+                                        setTransferQty(1);
+                                        setTransferNote('');
+                                        setTransferModal({ open: true, item });
+                                      }}
+                                      className="p-1 rounded border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                                      title="Transfer units to another lab"
+                                    >
+                                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteItem(item)}
@@ -2309,6 +2332,112 @@ export default function InventoryPanel({
                   className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-sm font-semibold text-white"
                 >
                   Move to Dead Stock
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {transferModal.open && transferModal.item && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F2533]/60 backdrop-blur-sm"
+          onClick={() => setTransferModal({ open: false, item: null })}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 bg-[#333545] text-white">
+              <div>
+                <h3 className="text-base font-bold">Transfer to Another Lab</h3>
+                <p className="text-xs text-slate-300">{transferModal.item.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTransferModal({ open: false, item: null })}
+                className="p-1 rounded-lg text-slate-300 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!transferTargetLabId || !onTransferItem) return;
+                onTransferItem(transferModal.item, transferTargetLabId, transferQty, transferNote);
+                setTransferModal({ open: false, item: null });
+              }}
+              className="p-6 space-y-3.5 text-xs"
+            >
+              <div>
+                <label className="block font-semibold uppercase text-slate-500 mb-1">
+                  Destination Lab *
+                </label>
+                <select
+                  required
+                  value={transferTargetLabId}
+                  onChange={(e) => setTransferTargetLabId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                >
+                  {allLabs
+                    .filter((l) => l.id !== lab?.id)
+                    .map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name} ({l.department || 'LNMIIT'})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold uppercase text-slate-500 mb-1">
+                  Quantity to Transfer *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={Math.max(
+                    1,
+                    (Number(transferModal.item.totalQty) || 0) -
+                      (Number(transferModal.item.damagedQty) || 0) -
+                      (issuedMap[transferModal.item.id] || 0)
+                  )}
+                  value={transferQty}
+                  onChange={(e) => setTransferQty(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono font-bold text-[#1F2533]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold uppercase text-slate-500 mb-1">
+                  Transfer Note / Voucher Ref
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={transferNote}
+                  onChange={(e) => setTransferNote(e.target.value)}
+                  placeholder="e.g. Shifted for BTP / New Lab Setup"
+                  className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setTransferModal({ open: false, item: null })}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-[#333545] hover:bg-[#F84464] text-sm font-semibold text-white flex items-center gap-1.5"
+                >
+                  <ArrowLeftRight className="w-4 h-4" />
+                  Confirm Transfer
                 </button>
               </div>
             </form>

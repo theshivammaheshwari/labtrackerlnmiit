@@ -765,3 +765,69 @@ export function downloadDeadStockRegisterPdf(lab, condemnedItems = []) {
   doc.save(`${safeName}-dead-stock-writeoff-register.pdf`);
   return true;
 }
+
+export function downloadNoDuesPdf(studentInfo = {}, labResults = []) {
+  if (!studentInfo?.rollNo) return false;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  let y = addOfficialHeader(doc, 'Student Lab No-Dues Clearance Certificate', {
+    name: 'All LNMIIT Laboratories',
+    department: studentInfo.department || 'LNMIIT',
+    location: 'LNMIIT Campus, Jaipur',
+    ownerName: 'Central Lab Portal',
+  });
+
+  doc.setDrawColor(203, 213, 225);
+  doc.setFillColor(245, 245, 250);
+  doc.rect(14, y, doc.internal.pageSize.getWidth() - 28, 18, 'FD');
+  doc.setFontSize(9);
+  doc.setTextColor(31, 37, 51);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Roll No:', 18, y + 7);
+  doc.setFont('helvetica', 'normal');
+  doc.text(String(studentInfo.rollNo || '').toUpperCase(), 38, y + 7);
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('Student Name:', 95, y + 7);
+  doc.setFont('helvetica', 'normal');
+  doc.text(studentInfo.name || 'LNMIIT Student', 123, y + 7);
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('Status:', 18, y + 14);
+  doc.setTextColor(30, 168, 60);
+  doc.text('CLEARED — NO PENDING LAB DUES', 38, y + 14);
+
+  y += 24;
+
+  const rows = labResults.map((r, idx) => [
+    idx + 1,
+    r.labName,
+    r.department || 'LNMIIT',
+    r.pendingCount,
+    r.damagedCount,
+    r.pendingCount === 0 && r.damagedCount === 0 ? 'NO DUES (CLEAR)' : 'PENDING',
+  ]);
+
+  autoTable(doc, {
+    startY: y,
+    head: [['S.No.', 'Laboratory Name', 'Department', 'Pending Items', 'Damaged Items', 'Clearance Status']],
+    body: rows,
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [31, 37, 51] },
+    headStyles: { fillColor: [51, 53, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 12 },
+      3: { halign: 'center', cellWidth: 24 },
+      4: { halign: 'center', cellWidth: 24 },
+      5: { halign: 'center', fontStyle: 'bold', cellWidth: 34 },
+    },
+    margin: { left: 14, right: 14, bottom: 26 },
+  });
+
+  finalizeRegisterPdf(
+    doc,
+    { ownerName: 'Lab In-Charge / Central Portal' },
+    `${String(studentInfo.rollNo).toLowerCase()}-lab-no-dues.pdf`
+  );
+  return true;
+}

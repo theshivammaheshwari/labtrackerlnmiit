@@ -34,6 +34,8 @@ import {
   CalendarCheck,
   BadgeCheck,
   ClipboardCheck,
+  Search,
+  FileCheck2,
 } from 'lucide-react';
 import {
   auth,
@@ -67,6 +69,7 @@ import {
   buildReservedLogCsv,
   buildAssetTemplateCsv,
   buildAssetsExportCsv,
+  computeItemPricing,
   downloadCompleteLabWorkbook,
   parseAssetExcel,
   decodeTrackerData,
@@ -85,6 +88,8 @@ import AllLabsOverviewModal from './components/AllLabsOverviewModal';
 import LabBookingModal from './components/LabBookingModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
+import NoDuesModal from './components/NoDuesModal';
+import GlobalSearchModal from './components/GlobalSearchModal';
 import StatsBar from './components/StatsBar';
 import LayoutToolbar from './components/LayoutToolbar';
 import EditorModal from './components/EditorModal';
@@ -210,6 +215,8 @@ export default function App() {
   const [labBookings, setLabBookings] = useState([]);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [auditModalOpen, setAuditModalOpen] = useState(false);
+  const [noDuesOpen, setNoDuesOpen] = useState(false);
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [exportFilter, setExportFilter] = useState(() => ({
     mode: 'all',
     fromDate: '',
@@ -2058,15 +2065,35 @@ export default function App() {
 
           <div className="flex flex-wrap items-center gap-2">
             {labs.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setAllLabsOpen(true)}
-                className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#1F2533] flex items-center gap-1.5 shadow-sm transition-colors"
-                title="View Institute-wide Dashboard across all labs"
-              >
-                <BarChart3 className="w-4 h-4 text-[#F84464]" />
-                All Labs Overview ({labs.length})
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setGlobalSearchOpen(true)}
+                  className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:border-[#F84464] text-xs font-semibold text-[#1F2533] flex items-center gap-1.5 shadow-sm transition-colors"
+                  title="Search across all LNMIIT labs"
+                >
+                  <Search className="w-4 h-4 text-[#F84464]" />
+                  Search All Labs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNoDuesOpen(true)}
+                  className="px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-[#1EA83C] flex items-center gap-1.5 shadow-sm transition-colors"
+                  title="Check student pending/damaged items across all labs & download No-Dues PDF"
+                >
+                  <FileCheck2 className="w-4 h-4" />
+                  No-Dues Check
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAllLabsOpen(true)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#1F2533] flex items-center gap-1.5 shadow-sm transition-colors"
+                  title="View Institute-wide Dashboard across all labs"
+                >
+                  <BarChart3 className="w-4 h-4 text-[#F84464]" />
+                  All Labs Overview ({labs.length})
+                </button>
+              </>
             )}
             {canCreateLab ? (
               canAddAnotherLab ? (
@@ -2325,6 +2352,7 @@ export default function App() {
               <InventoryPanel
                 lab={selectedLab}
                 labName={selectedLab.name}
+                allLabs={labs}
                 inventory={inventoryList}
                 loans={inventoryLoans}
                 condemnedItems={selectedLab.condemnedItems || []}
@@ -2346,6 +2374,90 @@ export default function App() {
                   } catch (err) {
                     console.error('Save condemned error:', err);
                     showToast('Could not update dead stock register.');
+                  }
+                }}
+                onTransferItem={async (sourceItem, targetLabId, qty, note) => {
+                  if (!selectedLab || !canEdit) return;
+                  const targetLab = labs.find((l) => l.id === targetLabId);
+                  if (!targetLab) return;
+                  const now = new Date().toISOString();
+                  const transferQty = Math.max(1, Number(qty) || 1);
+                  const { unitPrice } = computeItemPricing(sourceItem);
+
+                  // Deduct from source lab
+                  const remaining = (Number(sourceItem.totalQty) || 0) - transferQty;
+                  const nextSourceInv =
+                    remaining > 0
+                      ? inventoryList.map((it) =>
+                          it.id === sourceItem.id
+                            ? {
+                                ...it,
+                                totalQty: remaining,
+                                damagedQty: Math.min(remaining, Number(it.damagedQty) || 0),
+                                totalPrice: remaining * unitPrice,
+                                updatedAt: now,
+                              }
+                            : it
+                        )
+                      : inventoryList.filter((it) => it.id !== sourceItem.id);
+
+                  // Add / merge into destination lab
+                  const targetInv = Array.isArray(targetLab.inventory) ? [...targetLab.inventory] : [];
+                  const matchIdx = targetInv.findIndex(
+                    (it) =>
+                      (it.name || '').trim().toLowerCase() === (sourceItem.name || '').trim().toLowerCase() &&
+                      (it.itemType || 'Non-Consumable') === (sourceItem.itemType || 'Non-Consumable')
+                  );
+                  if (matchIdx >= 0) {
+                    const ex = targetInv[matchIdx];
+                    const nextQty = (Number(ex.totalQty) || 0) + transferQty;
+                    const exPrice = computeItemPricing(ex).grandTotal;
+                    targetInv[matchIdx] = {
+                      ...ex,
+                      totalQty: nextQty,
+                      totalPrice: exPrice + transferQty * unitPrice,
+                      unitPrice: nextQty > 0 ? (exPrice + transferQty * unitPrice) / nextQty : unitPrice,
+                      updatedAt: now,
+                    };
+                  } else {
+                    targetInv.unshift({
+                      ...sourceItem,
+                      id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                      totalQty: transferQty,
+                      damagedQty: 0,
+                      totalPrice: transferQty * unitPrice,
+                      unitPrice,
+                      updatedAt: now,
+                    });
+                  }
+
+                  const logEntry = {
+                    id: `tr_${Date.now()}`,
+                    itemName: sourceItem.name,
+                    itemType: sourceItem.itemType || 'Non-Consumable',
+                    qty: transferQty,
+                    fromLabName: selectedLab.name,
+                    toLabName: targetLab.name,
+                    note: (note || '').trim(),
+                    transferredAt: now,
+                    transferredBy: user?.displayName || user?.email || 'Lab In-Charge',
+                  };
+
+                  try {
+                    await updateDoc(doc(db, 'labs', selectedLab.id), {
+                      inventory: nextSourceInv,
+                      transferLogs: [logEntry, ...(selectedLab.transferLogs || [])].slice(0, 100),
+                      updatedAt: now,
+                    });
+                    await updateDoc(doc(db, 'labs', targetLab.id), {
+                      inventory: targetInv,
+                      transferLogs: [logEntry, ...(targetLab.transferLogs || [])].slice(0, 100),
+                      updatedAt: now,
+                    });
+                    showToast(`Transferred ${transferQty} × "${sourceItem.name}" to ${targetLab.name}!`);
+                  } catch (err) {
+                    console.error('Inter-lab transfer error:', err);
+                    showToast('Could not complete inter-lab transfer.');
                   }
                 }}
                 onSubmitRequest={async (items, meta) => {
@@ -3227,6 +3339,31 @@ export default function App() {
         labs={labs}
         onSelectLab={(id) => setSelectedLabId(id)}
         onClose={() => setAllLabsOpen(false)}
+      />
+
+      <NoDuesModal
+        open={noDuesOpen}
+        labs={labs}
+        defaultRollNo={userProfile?.rollNo || ''}
+        defaultName={userProfile?.name || user?.displayName || ''}
+        defaultDept={userProfile?.department || 'LNMIIT'}
+        onClose={() => setNoDuesOpen(false)}
+        onToast={showToast}
+      />
+
+      <GlobalSearchModal
+        open={globalSearchOpen}
+        labs={labs}
+        onSelectResult={(res) => {
+          setSelectedLabId(res.labId);
+          if (res.kind === 'station') {
+            setActiveSection('pcs');
+            if (res.pcId) setEditingPcId(res.pcId);
+          } else {
+            setActiveSection('inventory');
+          }
+        }}
+        onClose={() => setGlobalSearchOpen(false)}
       />
 
       <AdminPanelModal
