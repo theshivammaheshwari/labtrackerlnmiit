@@ -36,6 +36,7 @@ import {
   ClipboardCheck,
   Search,
   FileCheck2,
+  Layers,
 } from 'lucide-react';
 import {
   auth,
@@ -86,6 +87,7 @@ import { downloadMaintenanceRegisterPdf, downloadQrStickersPdf } from './utils/p
 import { buildWhatsAppAlertUrl, sendSilentEmailAlert } from './utils/notifications';
 import AllLabsOverviewModal from './components/AllLabsOverviewModal';
 import LabBookingModal from './components/LabBookingModal';
+import MultiLabBookingModal from './components/MultiLabBookingModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -214,6 +216,7 @@ export default function App() {
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
   const [labBookings, setLabBookings] = useState([]);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [multiBookingOpen, setMultiBookingOpen] = useState(false);
   const [auditModalOpen, setAuditModalOpen] = useState(false);
   const [noDuesOpen, setNoDuesOpen] = useState(false);
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
@@ -2093,6 +2096,15 @@ export default function App() {
                   <BarChart3 className="w-4 h-4 text-[#F84464]" />
                   All Labs Overview ({labs.length})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setMultiBookingOpen(true)}
+                  className="px-3.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition-colors"
+                  title="Book multiple PC Labs together for the same date & time slot"
+                >
+                  <Layers className="w-4 h-4 text-[#F84464]" />
+                  Multi-Lab Booking
+                </button>
               </>
             )}
             {canCreateLab ? (
@@ -3238,6 +3250,17 @@ export default function App() {
         />
       )}
 
+      <MultiLabBookingModal
+        open={multiBookingOpen}
+        labs={labs}
+        user={user}
+        userProfile={userProfile}
+        isVerifiedFaculty={isVerifiedFaculty}
+        onClose={() => setMultiBookingOpen(false)}
+        onOpenProfile={() => setUserProfileOpen(true)}
+        onToast={showToast}
+      />
+
       <LabProfileModal
         open={profileModal.open}
         mode={profileModal.mode}
@@ -3317,6 +3340,10 @@ export default function App() {
           onRejectBooking={handleRejectBooking}
           onWithdrawBooking={handleWithdrawBooking}
           onSaveBookingDetails={handleSaveBookingDetails}
+          onOpenMultiBooking={() => {
+            setBookingModalOpen(false);
+            setMultiBookingOpen(true);
+          }}
           onSaveTimetable={async (nextTimetable) => {
             if (!canEdit || !selectedLab?.id) return;
             try {
@@ -3333,6 +3360,17 @@ export default function App() {
           onToast={showToast}
         />
       )}
+
+      <MultiLabBookingModal
+        open={multiBookingOpen}
+        labs={labs}
+        user={user}
+        userProfile={userProfile}
+        isVerifiedFaculty={isVerifiedFaculty}
+        onClose={() => setMultiBookingOpen(false)}
+        onOpenProfile={() => setUserProfileOpen(true)}
+        onToast={showToast}
+      />
 
       <AllLabsOverviewModal
         open={allLabsOpen}
