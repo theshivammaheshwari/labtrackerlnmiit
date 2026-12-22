@@ -434,24 +434,27 @@ export function buildAssetTemplateCsv(totalPcs = DEFAULT_TOTAL_PCS, labType = 'c
         'Bench_Asset_Code',
         'Purchase_Date',
         'Bill_No',
+        'Bill_URL',
         'Vendor',
+        'AMC_Expiry',
+        'AMC_Vendor',
         'Next_Calibration_Due',
         'SOP_URL',
       ],
-      ['Bench 01', 'KPS', 'Klystron Power Supply', '1', 'OK', 'LNMIIT-ECE-B01-KPS', 'SN-KPS-001', 'Scientech ST4261', '12000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Scientech', '2027-06-30', ''],
-      ['Bench 01', 'GPS', 'Gunn Power Supply', '1', 'OK', 'LNMIIT-ECE-B01-GPS', 'SN-GPS-001', 'Scientech ST4262', '11500', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Scientech', '2027-06-30', ''],
-      ['Bench 01', 'SS', 'Slotted Section', '1', 'OK', 'LNMIIT-ECE-B01-SS', 'SN-SS-001', 'X-Band Waveguide', '8500', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Scientech', '2027-06-30', ''],
-      ['Bench 01', 'VSWR', 'Voltage Standing Wave Ratio', '1', 'OK', 'LNMIIT-ECE-B01-VSWR', 'SN-VSWR-001', 'Scientech VSWR-10', '9000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Scientech', '2027-06-30', ''],
-      ['Bench 01', 'DFM', 'Digital Frequency Meter', '1', 'OK', 'LNMIIT-ECE-B01-DFM', 'SN-DFM-001', 'X-Band DFM', '14000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Scientech', '2027-06-30', ''],
-      ['Bench 01', 'CRO', 'Cathode Ray Oscilloscope', '1', 'OK', 'LNMIIT-ECE-B01-CRO', 'SN-CRO-001', 'Tektronix TBS1052B', '28000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Tektronix', '2027-06-30', ''],
-      ['Bench 01', 'VNA', 'Vector Network Analyzer', '2', 'OK', 'LNMIIT-ECE-B01-VNA1, VNA2', 'SN-VNA-001, 002', 'Keysight E5061B', '185000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', 'Keysight', '2027-06-30', ''],
+      ['Bench 01', 'KPS', 'Klystron Power Supply', '1', 'OK', 'LNMIIT-ECE-B01-KPS', 'SN-KPS-001', 'Scientech ST4261', '12000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', '', 'Scientech', '2027-07-15', 'Scientech Care', '2027-06-30', ''],
+      ['Bench 01', 'GPS', 'Gunn Power Supply', '1', 'OK', 'LNMIIT-ECE-B01-GPS', 'SN-GPS-001', 'Scientech ST4262', '11500', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', '', 'Scientech', '2027-07-15', 'Scientech Care', '2027-06-30', ''],
+      ['Bench 01', 'SS', 'Slotted Section', '1', 'OK', 'LNMIIT-ECE-B01-SS', 'SN-SS-001', 'X-Band Waveguide', '8500', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', '', 'Scientech', '2027-07-15', 'Scientech Care', '2027-06-30', ''],
+      ['Bench 01', 'VSWR', 'Voltage Standing Wave Ratio', '1', 'OK', 'LNMIIT-ECE-B01-VSWR', 'SN-VSWR-001', 'Scientech VSWR-10', '9000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', '', 'Scientech', '2027-07-15', 'Scientech Care', '2027-06-30', ''],
+      ['Bench 01', 'DFM', 'Digital Frequency Meter', '1', 'OK', 'LNMIIT-ECE-B01-DFM', 'SN-DFM-001', 'X-Band DFM', '14000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', '', 'Scientech', '2027-07-15', 'Scientech Care', '2027-06-30', ''],
+      ['Bench 01', 'CRO', 'Cathode Ray Oscilloscope', '1', 'OK', 'LNMIIT-ECE-B01-CRO', 'SN-CRO-001', 'Tektronix TBS1052B', '28000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', '', 'Tektronix', '2027-07-15', 'Tektronix Support', '2027-06-30', ''],
+      ['Bench 01', 'VNA', 'Vector Network Analyzer', '2', 'OK', 'LNMIIT-ECE-B01-VNA1, VNA2', 'SN-VNA-001, 002', 'Keysight E5061B', '185000', 'LNMIIT-ECE-B01', '2025-07-15', 'INV-ECE-01', '', 'Keysight', '2027-07-15', 'Keysight Care', '2027-06-30', ''],
     ];
     return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
   }
   const lines = [
-    ['PC', 'IP_Address', 'OS', 'Asset_Code', 'CPU_Model', 'CPU_Serial_No', 'TFT_Model', 'TFT_Serial_No', 'Purchase_Date', 'Bill_No', 'Vendor', 'Unit_Price'],
-    ['PC 01', '172.16.1.101', 'Dual Boot (Windows / Ubuntu)', 'LNMIIT-CSE-001', 'HP ProDesk 400 G7', 'CPU-SN-12345', 'HP P22v G4', 'TFT-SN-67890', '2025-07-10', 'INV-CSE-101', 'HP India', '48500'],
-    ['PC 02', '172.16.1.102', 'Ubuntu', 'LNMIIT-CSE-002', 'HP ProDesk 400 G7', 'CPU-SN-12346', 'HP P22v G4', 'TFT-SN-67891', '2025-07-10', 'INV-CSE-101', 'HP India', '48500'],
+    ['PC', 'IP_Address', 'OS', 'Asset_Code', 'CPU_Model', 'CPU_Serial_No', 'TFT_Model', 'TFT_Serial_No', 'Purchase_Date', 'Bill_No', 'Bill_URL', 'Vendor', 'Unit_Price', 'AMC_Expiry', 'AMC_Vendor', 'Next_Calibration_Due', 'SOP_URL'],
+    ['PC 01', '172.16.1.101', 'Dual Boot (Windows / Ubuntu)', 'LNMIIT-CSE-001', 'HP ProDesk 400 G7', 'CPU-SN-12345', 'HP P22v G4', 'TFT-SN-67890', '2025-07-10', 'INV-CSE-101', '', 'HP India', '48500', '2028-07-10', 'HP Care', '', ''],
+    ['PC 02', '172.16.1.102', 'Ubuntu', 'LNMIIT-CSE-002', 'HP ProDesk 400 G7', 'CPU-SN-12346', 'HP P22v G4', 'TFT-SN-67891', '2025-07-10', 'INV-CSE-101', '', 'HP India', '48500', '2028-07-10', 'HP Care', '', ''],
   ];
   return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
 }
@@ -618,8 +621,20 @@ export function parseAssetExcel(
       if (mapped.billno || mapped.bill || mapped.invoiceno) {
         nextAssets[benchId].billNo = mapped.billno || mapped.bill || mapped.invoiceno;
       }
+      if (mapped.billurl || mapped.billlink || mapped.invoicelink || mapped.drivelink) {
+        nextAssets[benchId].billUrl = safeHttpUrl(
+          mapped.billurl || mapped.billlink || mapped.invoicelink || mapped.drivelink
+        );
+      }
       if (mapped.vendor || mapped.supplier) {
         nextAssets[benchId].vendor = mapped.vendor || mapped.supplier;
+      }
+      if (mapped.amcexpiry || mapped.amcexpirydate || mapped.warrantyexpiry) {
+        nextAssets[benchId].amcExpiryDate =
+          mapped.amcexpiry || mapped.amcexpirydate || mapped.warrantyexpiry;
+      }
+      if (mapped.amcvendor || mapped.amccontact) {
+        nextAssets[benchId].amcVendor = mapped.amcvendor || mapped.amccontact;
       }
       if (mapped.nextcalibrationdue) nextAssets[benchId].nextCalibrationDate = mapped.nextcalibrationdue;
       if (mapped.sopurl) nextAssets[benchId].sopUrl = mapped.sopurl;
@@ -671,6 +686,10 @@ export function parseAssetExcel(
       0,
       parseFloat(mapped.unitprice || mapped.price || mapped.cost || '0') || 0
     );
+    const amcExpiryDate = mapped.amcexpiry || mapped.amcexpirydate || mapped.warrantyexpiry || '';
+    const amcVendor = mapped.amcvendor || mapped.amccontact || '';
+    const nextCalibrationDate = mapped.nextcalibrationdue || mapped.calibrationdue || '';
+    const sopUrl = safeHttpUrl(mapped.sopurl || mapped.sop || '');
 
     nextAssets[pcId] = {
       ip,
@@ -685,6 +704,10 @@ export function parseAssetExcel(
       billUrl,
       vendor,
       unitPrice,
+      amcExpiryDate,
+      amcVendor,
+      nextCalibrationDate,
+      sopUrl,
     };
     matchedCount++;
   }
@@ -727,10 +750,10 @@ export function safeHttpUrl(url) {
 
 export function buildInventoryTemplateCsv() {
   const lines = [
-    ['Name', 'Item_Type', 'Category', 'Total_Qty', 'Damaged_Qty', 'Location', 'Purchase_Date', 'Bill_No', 'Bill_URL', 'Vendor', 'Total_Price', 'Allow_Issue'],
-    ['ESP32 DevKit V1', 'Non-Consumable', 'Microcontrollers', '25', '1', 'Rack A · Box 1', '2026-10-15', 'INV-2026-101', '', 'Robu.in', '10500', 'Yes'],
-    ['Jumper Wires (M-M 40pcs)', 'Consumable', 'Cables & Tools', '50', '0', 'Rack B · Drawer 2', '2026-11-02', 'INV-2026-145', '', 'ElectronicsComp', '4250', 'Yes'],
-    ['HC-SR04 Ultrasonic Sensor', 'Non-Consumable', 'Sensors', '40', '2', 'Rack B · Box 4', '2026-11-10', 'INV-2026-160', '', 'Robu.in', '3800', 'No'],
+    ['Name', 'Item_Type', 'Category', 'Total_Qty', 'Damaged_Qty', 'Location', 'Purchase_Date', 'Bill_No', 'Bill_URL', 'Vendor', 'Total_Price', 'AMC_Expiry', 'Allow_Issue'],
+    ['ESP32 DevKit V1', 'Non-Consumable', 'Microcontrollers', '25', '1', 'Rack A · Box 1', '2026-10-15', 'INV-2026-101', '', 'Robu.in', '10500', '2028-10-15', 'Yes'],
+    ['Jumper Wires (M-M 40pcs)', 'Consumable', 'Cables & Tools', '50', '0', 'Rack B · Drawer 2', '2026-11-02', 'INV-2026-145', '', 'ElectronicsComp', '4250', '', 'Yes'],
+    ['HC-SR04 Ultrasonic Sensor', 'Non-Consumable', 'Sensors', '40', '2', 'Rack B · Box 4', '2026-11-10', 'INV-2026-160', '', 'Robu.in', '3800', '', 'No'],
   ];
   return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
 }
@@ -778,6 +801,7 @@ export function parseInventoryExcel(arrayBuffer) {
     const unitPrice = totalQty > 0 ? totalPrice / totalQty : fallbackUnit;
     const rawAllow = (mapped.allowissue || mapped.issuable || mapped.allowrequest || '').toLowerCase();
     const allowIssue = rawAllow === 'yes' || rawAllow === 'true' || rawAllow === '1';
+    const amcExpiryDate = mapped.amcexpiry || mapped.amcexpirydate || mapped.warrantyexpiry || '';
 
     items.push({
       id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -793,6 +817,7 @@ export function parseInventoryExcel(arrayBuffer) {
       vendor,
       totalPrice,
       unitPrice,
+      amcExpiryDate,
       allowIssue,
       updatedAt: now,
     });
