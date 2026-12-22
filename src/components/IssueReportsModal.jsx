@@ -1,5 +1,5 @@
-import React from 'react';
-import { X, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, AlertTriangle, CheckCircle2, XCircle, Wrench } from 'lucide-react';
 import { stationName } from '../utils/tracker';
 
 export default function IssueReportsModal({
@@ -8,10 +8,13 @@ export default function IssueReportsModal({
   labType = 'computer',
   canEdit = true,
   reports = [],
+  itSupportList = [],
   onClose,
   onApprove,
   onDismiss,
+  onAssignToIt,
 }) {
+  const [selectedItByRep, setSelectedItByRep] = useState({});
   if (!open) return null;
 
   return (
@@ -71,12 +74,14 @@ export default function IssueReportsModal({
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
                         rep.status === 'approved'
                           ? 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
+                          : rep.status === 'escalated_it'
+                          ? 'bg-sky-50 text-sky-700 border-sky-300'
                           : rep.status === 'dismissed'
                           ? 'bg-slate-100 text-slate-500 border-slate-300'
                           : 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]'
                       }`}
                     >
-                      {rep.status}
+                      {rep.status === 'escalated_it' ? 'Assigned to IT' : rep.status}
                     </span>
                   </div>
                   <span className="text-[11px] text-slate-400">
@@ -112,7 +117,7 @@ export default function IssueReportsModal({
                   </div>
 
                   {canEdit && rep.status === 'pending' && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => onApprove(rep)}
@@ -132,6 +137,52 @@ export default function IssueReportsModal({
                     </div>
                   )}
                 </div>
+
+                {canEdit &&
+                  labType === 'computer' &&
+                  (rep.status === 'pending' || rep.status === 'approved') &&
+                  onAssignToIt && (
+                    <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center gap-2">
+                      <Wrench className="w-3.5 h-3.5 text-[#F84464] shrink-0" />
+                      {itSupportList.length === 0 ? (
+                        <span className="text-[11px] text-slate-500">
+                          IT Support emails not configured yet (Admin Panel → IT Support).
+                        </span>
+                      ) : (
+                        <>
+                          <select
+                            value={selectedItByRep[rep.id] || itSupportList[0]?.email || ''}
+                            onChange={(e) =>
+                              setSelectedItByRep((prev) => ({
+                                ...prev,
+                                [rep.id]: e.target.value,
+                              }))
+                            }
+                            className="flex-1 min-w-[180px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#1F2533]"
+                          >
+                            {itSupportList.map((m) => (
+                              <option key={m.email} value={m.email}>
+                                {m.name ? `${m.name} (${m.email})` : m.email}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const email =
+                                selectedItByRep[rep.id] || itSupportList[0]?.email || '';
+                              const member = itSupportList.find((m) => m.email === email);
+                              if (email) onAssignToIt(rep, member || { email });
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                          >
+                            <Wrench className="w-3.5 h-3.5 text-[#F84464]" />
+                            Assign to IT &amp; Email
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
               </div>
             ))
           )}

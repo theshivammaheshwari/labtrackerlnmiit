@@ -14,6 +14,7 @@ import {
   Users,
   Calendar,
   Save,
+  Wrench,
 } from 'lucide-react';
 import { formatTime12h, getLabTimetableEntries, timesOverlap } from '../utils/tracker';
 
@@ -57,6 +58,7 @@ export default function AdminPanelModal({
   isAdmin,
   allowedEmails = [],
   verifiedFacultyEmails = [],
+  itSupportList = [],
   facultyRequests = [],
   registeredUsers = [],
   labs = [],
@@ -64,6 +66,7 @@ export default function AdminPanelModal({
   onAdminLogin,
   onAdminLogout,
   onSaveEmails,
+  onSaveItSupport,
   onApproveFaculty,
   onRejectFaculty,
   onAddVerifiedFaculty,
@@ -87,6 +90,9 @@ export default function AdminPanelModal({
   const [newOwnerName, setNewOwnerName] = useState('');
   const [newOwnerPhone, setNewOwnerPhone] = useState('');
   const [newStaffEmail, setNewStaffEmail] = useState('');
+  const [newItEmail, setNewItEmail] = useState('');
+  const [newItName, setNewItName] = useState('');
+  const [newItPhone, setNewItPhone] = useState('');
 
   // Admin Timetable Quick-Fill state
   const [ttEntries, setTtEntries] = useState([]);
@@ -302,6 +308,18 @@ export default function AdminPanelModal({
               >
                 <Calendar className="w-3.5 h-3.5" />
                 <span>Timetable (Sun–Sat)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab('itSupport')}
+                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                  adminTab === 'itSupport'
+                    ? 'border-[#F84464] text-[#F84464] bg-white'
+                    : 'border-transparent text-slate-500 hover:text-[#1F2533]'
+                }`}
+              >
+                <Wrench className="w-3.5 h-3.5" />
+                <span>IT Support ({itSupportList.length})</span>
               </button>
             </div>
 
@@ -1031,6 +1049,105 @@ export default function AdminPanelModal({
                       })}
                     </div>
                   </>
+                )}
+              </div>
+            )}
+
+            {adminTab === 'itSupport' && (
+              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                <div className="rounded-xl border border-slate-200 bg-[#F5F5FA] p-4 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#1F2533] flex items-center gap-2">
+                      <Wrench className="w-4 h-4 text-[#F84464]" />
+                      IT Support Team Emails (PC Floor Map Escalations)
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Yahan added IT emails sabhi Lab Owners ko dropdown mein dikhengi. Lab Owner kisi bhi PC issue ko IT ko assign kar sakta hai, aur sirf IT ya Lab Owner ticket status change kar payega.
+                    </p>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const email = newItEmail.trim().toLowerCase();
+                      if (!email || !email.endsWith('@lnmiit.ac.in')) {
+                        onToast?.('Only @lnmiit.ac.in email addresses can be added.');
+                        return;
+                      }
+                      if (itSupportList.some((m) => m.email === email)) {
+                        onToast?.('This IT email is already added.');
+                        return;
+                      }
+                      const next = [
+                        ...itSupportList,
+                        {
+                          email,
+                          name: newItName.trim() || email.split('@')[0],
+                          phone: newItPhone.trim(),
+                        },
+                      ];
+                      onSaveItSupport?.(next);
+                      setNewItEmail('');
+                      setNewItName('');
+                      setNewItPhone('');
+                      onToast?.(`Added ${email} to IT Support Team!`);
+                    }}
+                    className="grid grid-cols-1 sm:grid-cols-4 gap-2"
+                  >
+                    <input
+                      type="email"
+                      required
+                      placeholder="it.member@lnmiit.ac.in"
+                      value={newItEmail}
+                      onChange={(e) => setNewItEmail(e.target.value)}
+                      className="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#1F2533]"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Name (optional)"
+                      value={newItName}
+                      onChange={(e) => setNewItName(e.target.value)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#1F2533]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add IT Email
+                    </button>
+                  </form>
+                </div>
+
+                {itSupportList.length === 0 ? (
+                  <div className="text-center py-8 text-xs text-slate-500">
+                    No IT Support emails added yet.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+                    {itSupportList.map((m) => (
+                      <div
+                        key={m.email}
+                        className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <div className="font-bold text-[#1F2533]">{m.name || m.email}</div>
+                          <div className="text-slate-500 font-mono">{m.email}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSaveItSupport?.(itSupportList.filter((x) => x.email !== m.email));
+                            onToast?.(`Removed ${m.email} from IT Support Team.`);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-[#D91B42] hover:bg-[#FFF0F3]"
+                          title="Remove IT member"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             )}

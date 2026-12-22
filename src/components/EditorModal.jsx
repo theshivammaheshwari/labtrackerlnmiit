@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Monitor, Save, Check, Lock, History, FileText, Cpu, AlertTriangle, ExternalLink, Send } from 'lucide-react';
+import { X, Monitor, Save, Check, Lock, History, FileText, Cpu, AlertTriangle, ExternalLink, Send, Wrench } from 'lucide-react';
 import { ECE_BENCH_EQUIPMENT, GRID_FIXTURES, LAB_TYPES, STATUS_LABELS, STATUS_STYLES, defaultBenchEquipment, isFixtureId, safeHttpUrl, stationName } from '../utils/tracker';
 
 const STATUS_OPTIONS = [
@@ -23,11 +23,13 @@ export default function EditorModal({
   defaultDepartment = '',
   readOnly = false,
   canReport = false,
+  itSupportList = [],
   onClose,
   onSave,
   onSaveAsset,
   onCondemnStation,
   onReportIssue,
+  onAssignToIt,
 }) {
   const isFixture = isFixtureId(pcId);
   const unitLabel = isFixture
@@ -50,6 +52,7 @@ export default function EditorModal({
   const [reportOpen, setReportOpen] = useState(false);
   const [reportIssues, setReportIssues] = useState([]);
   const [reportNotes, setReportNotes] = useState('');
+  const [selectedItEmail, setSelectedItEmail] = useState('');
   const [ip, setIp] = useState('');
   const [os, setOs] = useState('');
   const [assetCode, setAssetCode] = useState('');
@@ -1188,6 +1191,53 @@ export default function EditorModal({
                   />
                 </div>
               </div>
+
+              {labType === 'computer' && !isFixture && onAssignToIt && (
+                <div className="rounded-xl border border-slate-200 bg-[#F5F5FA] p-3.5 space-y-2">
+                  <div className="text-xs font-bold text-[#1F2533] flex items-center gap-1.5">
+                    <Wrench className="w-3.5 h-3.5 text-[#F84464]" />
+                    Escalate to IT Support (Agar khud repair na ho)
+                  </div>
+                  {itSupportList.length === 0 ? (
+                    <p className="text-[11px] text-slate-500">
+                      No IT Support emails added yet (Admin Panel → IT Support).
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={selectedItEmail || itSupportList[0]?.email || ''}
+                        onChange={(e) => setSelectedItEmail(e.target.value)}
+                        className="flex-1 min-w-[180px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#1F2533]"
+                      >
+                        {itSupportList.map((m) => (
+                          <option key={m.email} value={m.email}>
+                            {m.name ? `${m.name} (${m.email})` : m.email}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const email = selectedItEmail || itSupportList[0]?.email || '';
+                          const member = itSupportList.find((m) => m.email === email);
+                          if (email) {
+                            onAssignToIt({
+                              pcId,
+                              issues,
+                              notes,
+                              itMember: member || { email },
+                            });
+                          }
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+                      >
+                        <Wrench className="w-3.5 h-3.5 text-[#F84464]" />
+                        Send Ticket to IT
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
                 <button

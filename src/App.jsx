@@ -37,6 +37,7 @@ import {
   Search,
   FileCheck2,
   Layers,
+  Wrench,
 } from 'lucide-react';
 import {
   auth,
@@ -88,6 +89,7 @@ import { buildWhatsAppAlertUrl, sendSilentEmailAlert } from './utils/notificatio
 import AllLabsOverviewModal from './components/AllLabsOverviewModal';
 import LabBookingModal from './components/LabBookingModal';
 import MultiLabBookingModal from './components/MultiLabBookingModal';
+import ItTicketsModal from './components/ItTicketsModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -211,6 +213,8 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [allLabsOpen, setAllLabsOpen] = useState(false);
   const [verifiedFacultyEmails, setVerifiedFacultyEmails] = useState([]);
+  const [itSupportList, setItSupportList] = useState([]);
+  const [itTicketsModalOpen, setItTicketsModalOpen] = useState(false);
   const [facultyRequests, setFacultyRequests] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
@@ -317,6 +321,32 @@ export default function App() {
     return () => unsub();
   }, [user?.uid]);
 
+  // Listen to IT Support Team emails (configured by Admin)
+  useEffect(() => {
+    if (!user?.uid) {
+      setItSupportList([]);
+      return;
+    }
+    const unsub = onSnapshot(
+      doc(db, 'config', 'itSupport'),
+      (snap) => {
+        const list =
+          snap.exists() && Array.isArray(snap.data()?.members)
+            ? snap.data().members
+                .map((m) => ({
+                  email: String(m?.email || '').trim().toLowerCase(),
+                  name: String(m?.name || '').trim(),
+                  phone: String(m?.phone || '').trim(),
+                }))
+                .filter((m) => m.email)
+            : [];
+        setItSupportList(list);
+      },
+      (err) => console.error('IT Support listener error:', err)
+    );
+    return () => unsub();
+  }, [user?.uid]);
+
   useEffect(() => {
     if (!user?.uid) {
       setMyFacultyRequest(null);
@@ -388,6 +418,32 @@ export default function App() {
         setVerifiedFacultyEmails(list);
       },
       (err) => console.error('Verified faculty listener error:', err)
+    );
+    return () => unsub();
+  }, [user?.uid]);
+
+  // Listen to IT Support Team emails (configured by Admin)
+  useEffect(() => {
+    if (!user?.uid) {
+      setItSupportList([]);
+      return;
+    }
+    const unsub = onSnapshot(
+      doc(db, 'config', 'itSupport'),
+      (snap) => {
+        const list =
+          snap.exists() && Array.isArray(snap.data()?.members)
+            ? snap.data().members
+                .map((m) => ({
+                  email: String(m?.email || '').trim().toLowerCase(),
+                  name: String(m?.name || '').trim(),
+                  phone: String(m?.phone || '').trim(),
+                }))
+                .filter((m) => m.email)
+            : [];
+        setItSupportList(list);
+      },
+      (err) => console.error('IT Support listener error:', err)
     );
     return () => unsub();
   }, [user?.uid]);
@@ -480,6 +536,32 @@ export default function App() {
         setVerifiedFacultyEmails(list);
       },
       (err) => console.error('Verified faculty listener error:', err)
+    );
+    return () => unsub();
+  }, [user?.uid]);
+
+  // Listen to IT Support Team emails (configured by Admin)
+  useEffect(() => {
+    if (!user?.uid) {
+      setItSupportList([]);
+      return;
+    }
+    const unsub = onSnapshot(
+      doc(db, 'config', 'itSupport'),
+      (snap) => {
+        const list =
+          snap.exists() && Array.isArray(snap.data()?.members)
+            ? snap.data().members
+                .map((m) => ({
+                  email: String(m?.email || '').trim().toLowerCase(),
+                  name: String(m?.name || '').trim(),
+                  phone: String(m?.phone || '').trim(),
+                }))
+                .filter((m) => m.email)
+            : [];
+        setItSupportList(list);
+      },
+      (err) => console.error('IT Support listener error:', err)
     );
     return () => unsub();
   }, [user?.uid]);
@@ -613,6 +695,9 @@ export default function App() {
     user &&
       (verifiedFacultyEmails.includes((user.email || '').trim().toLowerCase()) ||
         userProfile?.facultyVerified)
+  );
+  const isItSupport = Boolean(
+    user && userEmailLower && itSupportList.some((m) => m.email === userEmailLower)
   );
   const historyMap = selectedLab?.history || {};
   const reservedHistoryMap = useMemo(() => {
@@ -1398,6 +1483,106 @@ export default function App() {
     }
   };
 
+  const handleAssignTicketToIt = async ({
+    pcId,
+    issues = [],
+    notes = '',
+    itMember,
+    source = 'pc_editor',
+    sourceReportId = null,
+  }) => {
+    if (!canEdit || !selectedLab?.id || labType !== 'computer' || !itMember?.email) return;
+    const now = new Date().toISOString();
+    const asset = assetsMap[pcId] || {};
+    const pcLabel = stationName(pcId, 'computer');
+    const actorName = selectedLab.ownerName || user?.displayName || user?.email || 'Lab In-Charge';
+
+    try {
+      await addDoc(collection(db, 'labs', selectedLab.id, 'itTickets'), {
+        pcId,
+        pcLabel,
+        assetCode: asset.assetCode || '',
+        ip: asset.ip || '',
+        cpuModel: asset.cpuModel || '',
+        issues,
+        notes,
+        assignedToEmail: itMember.email,
+        assignedToName: itMember.name || '',
+        assignedByUid: user?.uid || '',
+        assignedByEmail: user?.email || '',
+        assignedByName: actorName,
+        status: 'assigned',
+        itRemarks: '',
+        source,
+        sourceReportId,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      if (sourceReportId) {
+        await updateDoc(doc(db, 'labs', selectedLab.id, 'issueReports', sourceReportId), {
+          status: 'escalated_it',
+          escalatedToIt: itMember.email,
+          resolvedAt: now,
+        });
+      }
+
+      // Ensure PC is marked Open Issue on the Floor Map if currently OK
+      if ((records[pcId]?.status || 'ok') === 'ok') {
+        const nextRecords = {
+          ...records,
+          [pcId]: {
+            ...(records[pcId] || {}),
+            status: 'open',
+            issues,
+            notes: notes ? `[Escalated to IT: ${itMember.email}] ${notes}` : `Escalated to IT: ${itMember.email}`,
+            updated: now,
+          },
+        };
+        const prevLogs = Array.isArray(historyMap[pcId]) ? historyMap[pcId] : [];
+        const nextHistory = {
+          ...historyMap,
+          [pcId]: [
+            {
+              status: 'open',
+              issues,
+              notes: `Escalated to IT (${itMember.email}): ${notes}`.trim(),
+              timestamp: now,
+              personName: actorName,
+              department: selectedLab.department || '',
+              by: actorName,
+            },
+            ...prevLogs,
+          ].slice(0, 50),
+        };
+        await persistLabData(nextRecords, layout, nextHistory, assetsMap, reservedHistoryMap);
+      }
+
+      const portalUrl = `${window.location.origin}/?lab=${encodeURIComponent(selectedLab.id)}&pc=${pcId}`;
+      sendSilentEmailAlert({
+        type: 'issue',
+        toEmail: itMember.email,
+        labName: selectedLab.name,
+        subject: `[LNMIIT IT Ticket] ${pcLabel} Repair Needed — ${selectedLab.name}`,
+        summary: `${actorName} assigned a PC repair ticket for ${pcLabel} in ${selectedLab.name} (${selectedLab.location || ''}).`,
+        details: [
+          { label: 'Lab & Location', value: `${selectedLab.name} (${selectedLab.location || 'LNMIIT'})` },
+          { label: 'PC / Station', value: pcLabel },
+          { label: 'Asset / IP', value: `${asset.assetCode || '—'} · IP: ${asset.ip || '—'}` },
+          { label: 'Issues', value: issues.length > 0 ? issues.join(', ') : 'General Repair' },
+          { label: 'Notes', value: notes || '—' },
+          { label: 'Assigned By', value: `${actorName} (${user?.email || ''})` },
+        ],
+        portalUrl,
+      });
+
+      showToast(`IT Ticket sent & emailed to ${itMember.name || itMember.email}!`);
+    } catch (err) {
+      console.error('Assign IT ticket error:', err);
+      showToast('Could not assign ticket to IT.');
+    }
+  };
+
   const healthyPcIds = useMemo(() => {
     const list = [];
     for (let id = 1; id <= totalPcs; id++) {
@@ -2105,6 +2290,17 @@ export default function App() {
                   <Layers className="w-4 h-4 text-[#F84464]" />
                   Multi-Lab Booking
                 </button>
+                {(isItSupport || isAdmin) && (
+                  <button
+                    type="button"
+                    onClick={() => setItTicketsModalOpen(true)}
+                    className="px-3.5 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition-colors"
+                    title="View & update PC repair tickets assigned to IT Support"
+                  >
+                    <Wrench className="w-4 h-4" />
+                    IT Tickets
+                  </button>
+                )}
               </>
             )}
             {canCreateLab ? (
@@ -2320,6 +2516,17 @@ export default function App() {
                           </span>
                         )}
                       </button>
+                      {labType === 'computer' && (
+                        <button
+                          type="button"
+                          onClick={() => setItTicketsModalOpen(true)}
+                          className="px-3 py-2 rounded-lg bg-white border border-slate-300 hover:border-[#F84464] text-xs font-semibold text-[#1F2533] flex items-center gap-1.5 shadow-sm"
+                          title="View & manage PC repair tickets escalated to IT Support"
+                        >
+                          <Wrench className="w-3.5 h-3.5 text-[#F84464]" />
+                          <span>IT Tickets</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => assetInputRef.current?.click()}
@@ -3210,6 +3417,10 @@ export default function App() {
           }
         }}
         onReportIssue={handleReportIssue}
+        itSupportList={itSupportList}
+        onAssignToIt={({ pcId, issues, notes, itMember }) =>
+          handleAssignTicketToIt({ pcId, issues, notes, itMember, source: 'pc_editor' })
+        }
       />
 
       {(canEdit || user) && (
@@ -3219,11 +3430,33 @@ export default function App() {
           labType={labType}
           canEdit={canEdit}
           reports={issueReports}
+          itSupportList={itSupportList}
           onClose={() => setReportsModalOpen(false)}
           onApprove={handleApproveIssueReport}
           onDismiss={handleDismissIssueReport}
+          onAssignToIt={(rep, itMember) =>
+            handleAssignTicketToIt({
+              pcId: rep.pcId,
+              issues: rep.issues || [],
+              notes: rep.notes || '',
+              itMember,
+              source: 'issue_report',
+              sourceReportId: rep.id,
+            })
+          }
         />
       )}
+
+      <ItTicketsModal
+        open={itTicketsModalOpen}
+        labs={labs}
+        user={user}
+        isAdmin={isAdmin}
+        isItSupport={isItSupport}
+        selectedLabId={selectedLabId}
+        onClose={() => setItTicketsModalOpen(false)}
+        onToast={showToast}
+      />
 
       {canEdit && selectedLab && (
         <AuditModal
@@ -3409,6 +3642,7 @@ export default function App() {
         isAdmin={isAdmin}
         allowedEmails={allowedEmails}
         verifiedFacultyEmails={verifiedFacultyEmails}
+        itSupportList={itSupportList}
         facultyRequests={facultyRequests}
         registeredUsers={registeredUsers}
         labs={labs}
@@ -3431,6 +3665,17 @@ export default function App() {
           } catch (err) {
             console.error('Save allowed users error:', err);
             showToast('Could not save to Firestore. Check config/allowedUsers rules.');
+          }
+        }}
+        onSaveItSupport={async (nextMembers) => {
+          try {
+            await setDoc(doc(db, 'config', 'itSupport'), {
+              members: nextMembers,
+              updatedAt: new Date().toISOString(),
+            });
+          } catch (err) {
+            console.error('Save IT support error:', err);
+            showToast('Could not save IT Support list to Firestore.');
           }
         }}
         onApproveFaculty={async (req) => {
