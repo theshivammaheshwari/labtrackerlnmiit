@@ -200,23 +200,23 @@ export default function LabBookingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1F2533]/65 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#1F2533]/65 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl border border-slate-200 bg-[#F5F5FA] shadow-2xl overflow-hidden"
+        className="w-[96vw] max-w-7xl max-h-[94vh] flex flex-col rounded-2xl border border-slate-200 bg-[#F5F5FA] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 bg-[#333545] text-white shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[#F84464] text-white">
-              <CalendarCheck className="w-5 h-5" />
+            <div className="p-2.5 rounded-lg bg-[#F84464] text-white">
+              <CalendarCheck className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold">
+              <h2 className="text-lg sm:text-xl font-bold">
                 PC Lab Booking &amp; Quiz Management
               </h2>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs sm:text-sm text-slate-300">
                 {lab.name} · Healthy PCs: {healthyCount} · Max Bookable: {maxBookable} (5 Backup Reserved)
               </p>
             </div>
@@ -272,9 +272,9 @@ export default function LabBookingModal({
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                      <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
                         Date *
                       </label>
                       <input
@@ -282,12 +282,12 @@ export default function LabBookingModal({
                         required
                         value={date}
                         onChange={(e) => setDate(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-xs text-[#1F2533]"
+                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3.5 py-2.5 text-sm text-[#1F2533]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
-                        Time Slot (Click to View Timetable) *
+                      <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
+                        Time Slot (Click for Timetable) *
                       </label>
                       <div className="relative">
                         <input
@@ -298,14 +298,14 @@ export default function LabBookingModal({
                           onFocus={() => setSlotPickerOpen(true)}
                           onClick={() => setSlotPickerOpen(true)}
                           onChange={(e) => setTimeSlot(e.target.value)}
-                          placeholder="Click to pick from Lab Timetable"
-                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-xs text-[#1F2533] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                          placeholder="Click to pick from Timetable"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3.5 py-2.5 text-sm text-[#1F2533] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                         />
-                        <Clock className="w-3.5 h-3.5 text-[#F84464] absolute right-2.5 top-2.5 pointer-events-none" />
+                        <Clock className="w-4 h-4 text-[#F84464] absolute right-3 top-3 pointer-events-none" />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                      <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
                         Course / Quiz Name *
                       </label>
                       <input
@@ -315,11 +315,11 @@ export default function LabBookingModal({
                         value={quizTitle}
                         onChange={(e) => setQuizTitle(e.target.value)}
                         placeholder="e.g. CS201 Mid-Term Quiz"
-                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-xs text-[#1F2533]"
+                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3.5 py-2.5 text-sm text-[#1F2533]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                      <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
                         Students / PCs (Max {maxBookable}) *
                       </label>
                       <input
@@ -329,7 +329,7 @@ export default function LabBookingModal({
                         max={maxBookable}
                         value={studentCount}
                         onChange={(e) => setStudentCount(e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-xs font-mono font-bold text-[#1F2533]"
+                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3.5 py-2.5 text-sm font-mono font-bold text-[#1F2533]"
                       />
                     </div>
                   </div>
@@ -340,11 +340,11 @@ export default function LabBookingModal({
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Optional note for Lab Creator (e.g. Safe Exam Browser / Internet off)..."
-                      className="flex-1 min-w-[220px] rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-xs text-[#1F2533]"
+                      className="flex-1 min-w-[240px] rounded-lg border border-slate-300 bg-[#F5F5FA] px-3.5 py-2.5 text-sm text-[#1F2533]"
                     />
                     <button
                       type="submit"
-                      className="px-4 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white shadow-sm shrink-0"
+                      className="px-5 py-2.5 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-sm font-semibold text-white shadow-sm shrink-0"
                     >
                       Send Booking Request
                     </button>
@@ -602,7 +602,7 @@ export default function LabBookingModal({
                             }`}
                           >
                             <div
-                              className={`px-2 py-2 text-center border-b border-slate-200 ${
+                              className={`px-2.5 py-2.5 text-center border-b border-slate-200 ${
                                 isSelected
                                   ? 'bg-[#F84464] text-white'
                                   : isToday
@@ -610,22 +610,22 @@ export default function LabBookingModal({
                                   : 'bg-[#F5F5FA] text-[#1F2533]'
                               }`}
                             >
-                              <div className="text-[10px] font-bold uppercase opacity-85">
+                              <div className="text-xs font-bold uppercase opacity-90">
                                 {col.dayName}
                               </div>
-                              <div className="text-xs font-extrabold">{col.label}</div>
+                              <div className="text-sm font-extrabold">{col.label}</div>
                             </div>
 
-                            <div className="p-1.5 space-y-1.5 flex-1 min-h-[110px]">
+                            <div className="p-2 space-y-2 flex-1 min-h-[140px]">
                               {dayClasses.map((item) => (
                                 <div
                                   key={item.id}
-                                  className="rounded-lg border border-[#F84464]/40 bg-[#FFF0F3] px-2 py-1.5 text-[10px]"
+                                  className="rounded-lg border border-[#F84464]/40 bg-[#FFF0F3] px-2.5 py-2 text-xs"
                                 >
-                                  <div className="font-bold text-[#D91B42] truncate" title={item.course}>
+                                  <div className="font-bold text-[#D91B42] leading-snug" title={item.course}>
                                     {item.course}
                                   </div>
-                                  <div className="font-mono text-[9px] text-slate-700 mt-0.5">
+                                  <div className="font-mono text-[11px] text-slate-700 mt-1">
                                     {formatTime12h(item.startTime)} – {formatTime12h(item.endTime)}
                                   </div>
                                 </div>
@@ -634,19 +634,19 @@ export default function LabBookingModal({
                               {dayBookings.map((b) => (
                                 <div
                                   key={b.id}
-                                  className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-[10px]"
+                                  className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs"
                                 >
-                                  <div className="font-bold text-amber-900 truncate">
+                                  <div className="font-bold text-amber-900">
                                     Booked ({b.status})
                                   </div>
-                                  <div className="font-mono text-[9px] text-amber-800 mt-0.5">
+                                  <div className="font-mono text-[11px] text-amber-800 mt-1">
                                     {b.timeSlot}
                                   </div>
                                 </div>
                               ))}
 
                               {dayClasses.length === 0 && dayBookings.length === 0 && (
-                                <div className="h-full flex items-center justify-center text-[10px] font-semibold text-[#1EA83C] py-6">
+                                <div className="h-full flex items-center justify-center text-xs font-semibold text-[#1EA83C] py-8">
                                   Free
                                 </div>
                               )}
