@@ -288,8 +288,12 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  // Listen to verified faculty emails & verification requests
+  // Listen to verified faculty emails (only when signed in with @lnmiit.ac.in)
   useEffect(() => {
+    if (!user?.uid) {
+      setVerifiedFacultyEmails([]);
+      return;
+    }
     const unsub = onSnapshot(
       doc(db, 'config', 'verifiedFaculty'),
       (snap) => {
@@ -301,7 +305,7 @@ export default function App() {
       (err) => console.error('Verified faculty listener error:', err)
     );
     return () => unsub();
-  }, []);
+  }, [user?.uid]);
 
   useEffect(() => {
     if (!user?.uid) {
@@ -359,8 +363,12 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  // Listen to verified faculty emails & verification requests
+  // Listen to verified faculty emails (only when signed in with @lnmiit.ac.in)
   useEffect(() => {
+    if (!user?.uid) {
+      setVerifiedFacultyEmails([]);
+      return;
+    }
     const unsub = onSnapshot(
       doc(db, 'config', 'verifiedFaculty'),
       (snap) => {
@@ -372,7 +380,7 @@ export default function App() {
       (err) => console.error('Verified faculty listener error:', err)
     );
     return () => unsub();
-  }, []);
+  }, [user?.uid]);
 
   useEffect(() => {
     if (!user?.uid) {
@@ -414,8 +422,13 @@ export default function App() {
     };
   }, [isAdmin]);
 
-  // Listen to all labs in Firestore (publicly readable)
+  // Listen to all labs in Firestore ONLY when signed in with @lnmiit.ac.in
   useEffect(() => {
+    if (!user?.uid) {
+      setLabs([]);
+      setCloudState({ status: 'locked', text: 'Sign in required (@lnmiit.ac.in)' });
+      return;
+    }
     const q = query(labsCollection, orderBy('name'));
     const unsub = onSnapshot(
       q,
@@ -440,10 +453,14 @@ export default function App() {
       }
     );
     return () => unsub();
-  }, []);
+  }, [user?.uid]);
 
-  // Listen to verified faculty emails & verification requests
+  // Listen to verified faculty emails (only when signed in with @lnmiit.ac.in)
   useEffect(() => {
+    if (!user?.uid) {
+      setVerifiedFacultyEmails([]);
+      return;
+    }
     const unsub = onSnapshot(
       doc(db, 'config', 'verifiedFaculty'),
       (snap) => {
@@ -455,7 +472,7 @@ export default function App() {
       (err) => console.error('Verified faculty listener error:', err)
     );
     return () => unsub();
-  }, []);
+  }, [user?.uid]);
 
   useEffect(() => {
     if (!user?.uid) {
@@ -1830,6 +1847,122 @@ export default function App() {
       </header>
 
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
+        {authLoading ? (
+          <section className="rounded-2xl border border-slate-200 bg-white p-14 text-center shadow-sm space-y-3">
+            <Loader2 className="w-8 h-8 animate-spin text-[#F84464] mx-auto" />
+            <p className="text-sm font-semibold text-[#1F2533]">
+              Checking @lnmiit.ac.in session...
+            </p>
+          </section>
+        ) : !user ? (
+          <div className="space-y-6 py-2">
+            {/* Creative LNMIIT-Only Welcome Hero */}
+            <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#333545] via-[#272938] to-[#1A1C28] text-white p-6 sm:p-10 shadow-xl border border-white/10">
+              <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#F84464]/15 blur-3xl pointer-events-none" />
+              <div className="absolute -left-16 -bottom-16 w-64 h-64 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
+
+              <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+                <div className="space-y-4 max-w-2xl">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-emerald-300">
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>LNMIIT Campus Only · @lnmiit.ac.in Protected Portal</span>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <div className="bg-white rounded-xl p-2.5 shadow-md shrink-0">
+                      <img
+                        src="/lnmiit-logo.svg"
+                        alt="LNMIIT"
+                        className="h-12 sm:h-14 w-auto object-contain"
+                      />
+                    </div>
+                    <div>
+                      <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                        LNMIIT Central Lab Portal
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                        The LNM Institute of Information Technology, Jaipur
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+                    Unified digital platform for live Lab Floor Maps, ECE &amp; CSE equipment tracking,
+                    PC Lab quiz bookings, official Stock &amp; Dead Stock registers, and instant issue reporting.
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleGoogleLogin}
+                      className="px-6 py-3 rounded-xl bg-[#F84464] hover:bg-[#E03554] text-sm font-bold text-white shadow-lg flex items-center gap-2 transition-all"
+                    >
+                      <LogIn className="w-4 h-4" />
+                      Sign in with @lnmiit.ac.in
+                    </button>
+                    <span className="text-xs text-slate-300">
+                      For LNMIIT Students, PhD Scholars, Faculty &amp; Staff
+                    </span>
+                  </div>
+                </div>
+
+                <div className="w-full lg:w-80 rounded-xl bg-white/10 backdrop-blur-sm border border-white/15 p-4 space-y-2.5 text-xs">
+                  <div className="font-bold text-white flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-[#F84464]" />
+                    <span>Protected Institutional Data</span>
+                  </div>
+                  <p className="text-slate-300 leading-relaxed">
+                    All lab floor maps, PC/bench configurations, stock registers, invoices, and booking schedules are hidden from external access.
+                  </p>
+                  <div className="pt-1 border-t border-white/10 text-[11px] text-emerald-300 font-medium">
+                    ✓ Sign in with your official LNMIIT Google ID to continue
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Portal Capabilities Grid */}
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  icon: Monitor,
+                  title: 'Live Lab Floor Maps',
+                  desc: 'Real-time station health for CSE PC Labs, ECE 7-Instrument Benches & Mechanical Workshops.',
+                },
+                {
+                  icon: CalendarCheck,
+                  title: 'PC Lab Quiz Booking',
+                  desc: 'Verified Faculty & Staff slot booking against the Admin timetable with seating PDFs.',
+                },
+                {
+                  icon: Package,
+                  title: 'Stock & Audit Registers',
+                  desc: 'Consumable, Non-Consumable, Physical Audit & Dead Stock PDFs with Drive bill links.',
+                },
+                {
+                  icon: QrCode,
+                  title: 'QR Scan & Issue Tracker',
+                  desc: 'Scan any PC or Bench QR label to view SOPs or report hardware issues directly to staff.',
+                },
+              ].map((card) => {
+                const IconComp = card.icon;
+                return (
+                  <div
+                    key={card.title}
+                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-2"
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-[#FFF0F3] text-[#F84464] flex items-center justify-center">
+                      <IconComp className="w-5 h-5" />
+                    </div>
+                    <h3 className="text-sm font-bold text-[#1F2533]">{card.title}</h3>
+                    <p className="text-xs text-slate-500 leading-relaxed">{card.desc}</p>
+                  </div>
+                );
+              })}
+            </section>
+          </div>
+        ) : (
+        <>
         {/* Lab Selector & Lab Profile Card */}
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
           {departments.length > 0 && (
@@ -2877,6 +3010,8 @@ export default function App() {
               </>
             )}
           </>
+        )}
+        </>
         )}
       </main>
 

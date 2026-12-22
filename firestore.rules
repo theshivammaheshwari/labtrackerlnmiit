@@ -7,9 +7,9 @@ service cloud.firestore {
         && request.auth.token.email.matches('.*@lnmiit\\.ac\\.in$');
     }
 
-    // Public lab status & floor maps; writes require @lnmiit.ac.in sign-in
+    // Lab status & floor maps: strictly restricted to @lnmiit.ac.in users
     match /labs/{labId} {
-      allow read: if true;
+      allow read: if isLnmiitUser();
       allow create, update, delete: if isLnmiitUser();
 
       match /privateNotes/{noteId} {
@@ -40,10 +40,9 @@ service cloud.firestore {
       allow read, create, update: if isLnmiitUser();
     }
 
-    // Config docs (allowedUsers, verifiedFaculty)
+    // Config docs (allowedUsers, verifiedFaculty): @lnmiit.ac.in users only
     match /config/{docId} {
-      allow read: if true;
-      allow write: if isLnmiitUser();
+      allow read, write: if isLnmiitUser();
     }
   }
 }
