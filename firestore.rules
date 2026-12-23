@@ -27,6 +27,10 @@ service cloud.firestore {
       match /bookings/{bookingId} {
         allow read, create, update: if isLnmiitUser();
       }
+
+      match /itTickets/{ticketId} {
+        allow read, create, update: if isLnmiitUser();
+      }
     }
 
     // User profiles (for auto-fill & verified faculty/staff flag)
