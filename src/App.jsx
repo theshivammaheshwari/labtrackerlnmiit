@@ -39,6 +39,7 @@ import {
   Layers,
   Wrench,
   BookOpen,
+  Megaphone,
 } from 'lucide-react';
 import {
   auth,
@@ -92,6 +93,7 @@ import LabBookingModal from './components/LabBookingModal';
 import MultiLabBookingModal from './components/MultiLabBookingModal';
 import ItTicketsModal from './components/ItTicketsModal';
 import LabManualsModal from './components/LabManualsModal';
+import LabNoticeModal from './components/LabNoticeModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -218,6 +220,7 @@ export default function App() {
   const [itSupportList, setItSupportList] = useState([]);
   const [itTicketsModalOpen, setItTicketsModalOpen] = useState(false);
   const [manualsModalOpen, setManualsModalOpen] = useState(false);
+  const [noticeModalOpen, setNoticeModalOpen] = useState(false);
   const [facultyRequests, setFacultyRequests] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
@@ -721,6 +724,15 @@ export default function App() {
   const inventoryList = selectedLab?.inventory || [];
   const inventoryLoans = selectedLab?.inventoryLoans || [];
   const todayStr = new Date().toISOString().slice(0, 10);
+  const activeLabNotices = useMemo(() => {
+    const list = Array.isArray(selectedLab?.notices) ? selectedLab.notices : [];
+    return list.filter((n) => {
+      if (n.active === false) return false;
+      if (n.fromDate && todayStr < n.fromDate) return false;
+      if (n.toDate && todayStr > n.toDate) return false;
+      return true;
+    });
+  }, [selectedLab?.notices, todayStr]);
 
   // Listen to Component Requests for the selected lab (all for owner, own requests for student/faculty)
   useEffect(() => {
@@ -2342,6 +2354,20 @@ export default function App() {
               <>
                 <button
                   type="button"
+                  onClick={() => setNoticeModalOpen(true)}
+                  className="px-3 py-2 rounded-lg bg-[#FFF0F3] border border-[#F84464]/40 hover:bg-rose-100 text-xs font-semibold text-[#D91B42] flex items-center gap-1.5 shadow-sm"
+                  title="Post Lab Notice or Scheduled Downtime Banner"
+                >
+                  <Megaphone className="w-3.5 h-3.5" />
+                  Notices
+                  {activeLabNotices.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] font-mono">
+                      {activeLabNotices.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setNotesModalOpen(true)}
                   className="px-3 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
                   title="Private In-Charge Notes (Only visible to you)"
@@ -2399,6 +2425,51 @@ export default function App() {
           </section>
         ) : (
           <>
+            {activeLabNotices.length > 0 && (
+              <div className="space-y-2">
+                {activeLabNotices.map((n) => {
+                  const isDowntime = n.type === 'downtime';
+                  return (
+                    <div
+                      key={n.id}
+                      className={`rounded-xl border px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3 ${
+                        isDowntime
+                          ? 'border-[#F84464] bg-[#FFF0F3] text-[#D91B42]'
+                          : 'border-amber-300 bg-amber-50 text-amber-900'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        {isDowntime ? (
+                          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-[#F84464]" />
+                        ) : (
+                          <Megaphone className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
+                        )}
+                        <div className="space-y-0.5">
+                          <div className="text-sm font-bold flex flex-wrap items-center gap-2">
+                            <span>{n.title}</span>
+                            {(n.fromDate || n.toDate) && (
+                              <span className="px-2 py-0.5 rounded-full bg-white/80 border border-current/20 text-[10px] font-mono font-bold">
+                                {n.fromDate || '…'} → {n.toDate || '…'}
+                              </span>
+                            )}
+                          </div>
+                          {n.message && <p className="text-xs opacity-90">{n.message}</p>}
+                        </div>
+                      </div>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => setNoticeModalOpen(true)}
+                          className="px-3 py-1 rounded-lg bg-white border border-current/30 text-xs font-semibold hover:bg-white/80 shrink-0"
+                        >
+                          Manage
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             {canEdit && <ExportFilterBar value={exportFilter} onChange={setExportFilter} />}
             {/* Section Switcher: Floor Map vs Lab Inventory + Asset Excel Controls */}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3494,6 +3565,29 @@ export default function App() {
             } catch (err) {
               console.error('Save lab manuals error:', err);
               showToast('Could not save lab manuals.');
+            }
+          }}
+          onToast={showToast}
+        />
+      )}
+
+      {canEdit && selectedLab && (
+        <LabNoticeModal
+          open={noticeModalOpen}
+          lab={selectedLab}
+          canEdit={canEdit}
+          onClose={() => setNoticeModalOpen(false)}
+          onSaveNotices={async (nextNotices) => {
+            if (!canEdit || !selectedLab?.id) return;
+            try {
+              await updateDoc(doc(db, 'labs', selectedLab.id), {
+                notices: nextNotices,
+                updatedAt: new Date().toISOString(),
+              });
+              showToast('Lab Notices updated!');
+            } catch (err) {
+              console.error('Save notices error:', err);
+              showToast('Could not save lab notices.');
             }
           }}
           onToast={showToast}

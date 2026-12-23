@@ -132,10 +132,24 @@ export default function MultiLabBookingModal({
       let reason = 'Free';
       let kind = 'free';
 
+      const dtNotice = date
+        ? (Array.isArray(l.notices) ? l.notices : []).find((n) => {
+            if (n.active === false || !n.blockBookings) return false;
+            if (!n.fromDate && !n.toDate) return false;
+            if (n.fromDate && date < n.fromDate) return false;
+            if (n.toDate && date > n.toDate) return false;
+            return true;
+          })
+        : null;
+
       if (maxBookable <= 0) {
         busy = true;
         reason = 'Insufficient PCs (<=5 healthy)';
         kind = 'capacity';
+      } else if (dtNotice) {
+        busy = true;
+        reason = `Downtime: ${dtNotice.title}`;
+        kind = 'class';
       } else if (parsedSelectedSlot && date) {
         const ttEntries = getLabTimetableEntries(l);
         const ttConflict = ttEntries.find(

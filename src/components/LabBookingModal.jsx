@@ -127,7 +127,27 @@ export default function LabBookingModal({
     ? bookings
     : bookings.filter((b) => user && b.facultyUid === user.uid);
 
+  const getDowntimeForDate = (targetDate) => {
+    if (!targetDate) return null;
+    const list = Array.isArray(lab?.notices) ? lab.notices : [];
+    return (
+      list.find((n) => {
+        if (n.active === false || !n.blockBookings) return false;
+        if (!n.fromDate && !n.toDate) return false;
+        if (n.fromDate && targetDate < n.fromDate) return false;
+        if (n.toDate && targetDate > n.toDate) return false;
+        return true;
+      }) || null
+    );
+  };
+
+  const activeDowntimeOnDate = getDowntimeForDate(date);
+
   const getRangeStatus = (dayKey, startTime, endTime, targetDate = null) => {
+    const dtNotice = getDowntimeForDate(targetDate);
+    if (dtNotice) {
+      return { busy: true, reason: `Downtime: ${dtNotice.title}`, kind: 'class' };
+    }
     const ttConflict = ttEntries.find(
       (e) =>
         e.day === dayKey &&
@@ -162,6 +182,10 @@ export default function LabBookingModal({
   const handleBookSubmit = (e) => {
     e.preventDefault();
     if (!isVerifiedFaculty || maxBookable <= 0) return;
+    if (activeDowntimeOnDate) {
+      onToast?.(`Bookings are blocked on ${date}: ${activeDowntimeOnDate.title}`);
+      return;
+    }
     const count = Math.max(1, Math.min(maxBookable, Number(studentCount) || 1));
     onSubmitBooking({
       date,
@@ -285,6 +309,14 @@ export default function LabBookingModal({
                 </div>
               ) : (
                 <>
+                  {activeDowntimeOnDate && (
+                    <div className="rounded-lg border border-[#F84464] bg-[#FFF0F3] px-3.5 py-2.5 text-xs font-bold text-[#D91B42] flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                      <span>
+                        Lab Downtime on {date}: {activeDowntimeOnDate.title} (Bookings blocked)
+                      </span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <div>
                       <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
