@@ -776,7 +776,7 @@ export default function AdminPanelModal({
                   </>
                 )}
               </div>
-            ) : (
+            ) : adminTab === 'timetable' ? (
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
                 {labs.length === 0 ? (
                   <p className="text-xs text-slate-500 text-center py-6">No labs created yet.</p>
@@ -1053,7 +1053,7 @@ export default function AdminPanelModal({
                   </>
                 )}
               </div>
-            )}
+            ) : null}
 
             {adminTab === 'itSupport' && (
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
