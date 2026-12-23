@@ -38,6 +38,7 @@ import {
   FileCheck2,
   Layers,
   Wrench,
+  BookOpen,
 } from 'lucide-react';
 import {
   auth,
@@ -90,6 +91,7 @@ import AllLabsOverviewModal from './components/AllLabsOverviewModal';
 import LabBookingModal from './components/LabBookingModal';
 import MultiLabBookingModal from './components/MultiLabBookingModal';
 import ItTicketsModal from './components/ItTicketsModal';
+import LabManualsModal from './components/LabManualsModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -215,6 +217,7 @@ export default function App() {
   const [verifiedFacultyEmails, setVerifiedFacultyEmails] = useState([]);
   const [itSupportList, setItSupportList] = useState([]);
   const [itTicketsModalOpen, setItTicketsModalOpen] = useState(false);
+  const [manualsModalOpen, setManualsModalOpen] = useState(false);
   const [facultyRequests, setFacultyRequests] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
@@ -698,6 +701,9 @@ export default function App() {
   );
   const isItSupport = Boolean(
     user && userEmailLower && itSupportList.some((m) => m.email === userEmailLower)
+  );
+  const canViewLabManuals = Boolean(
+    user && (canEdit || canCreateLab || isVerifiedFaculty)
   );
   const historyMap = selectedLab?.history || {};
   const reservedHistoryMap = useMemo(() => {
@@ -2426,6 +2432,19 @@ export default function App() {
                     </span>
                   )}
                 </button>
+                {canViewLabManuals && (
+                  <button
+                    type="button"
+                    onClick={() => setManualsModalOpen(true)}
+                    className="px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 border bg-white text-[#1F2533] border-slate-200 hover:border-[#F84464] transition-all"
+                    title="View / Manage Course Lab Manuals (Faculty & Staff Only)"
+                  >
+                    <BookOpen className="w-4 h-4 text-[#F84464]" />
+                    <span>
+                      Lab Manuals ({Array.isArray(selectedLab?.labManuals) ? selectedLab.labManuals.length : 0})
+                    </span>
+                  </button>
+                )}
               </div>
 
               {activeSection === 'pcs' && (
@@ -3457,6 +3476,29 @@ export default function App() {
         onClose={() => setItTicketsModalOpen(false)}
         onToast={showToast}
       />
+
+      {canViewLabManuals && selectedLab && (
+        <LabManualsModal
+          open={manualsModalOpen}
+          lab={selectedLab}
+          canEdit={canEdit}
+          onClose={() => setManualsModalOpen(false)}
+          onSaveManuals={async (nextManuals) => {
+            if (!canEdit || !selectedLab?.id) return;
+            try {
+              await updateDoc(doc(db, 'labs', selectedLab.id), {
+                labManuals: nextManuals,
+                updatedAt: new Date().toISOString(),
+              });
+              showToast('Lab Manuals updated!');
+            } catch (err) {
+              console.error('Save lab manuals error:', err);
+              showToast('Could not save lab manuals.');
+            }
+          }}
+          onToast={showToast}
+        />
+      )}
 
       {canEdit && selectedLab && (
         <AuditModal
