@@ -160,23 +160,25 @@ export default function AdminPanelModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F2533]/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#1F2533]/60 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+        className={`${
+          isAdmin ? 'w-[96vw] max-w-7xl max-h-[94vh]' : 'w-full max-w-md max-h-[90vh]'
+        } flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 bg-[#333545] text-white shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[#F84464] text-white">
-              <Shield className="w-5 h-5" />
+            <div className="p-2.5 rounded-lg bg-[#F84464] text-white">
+              <Shield className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-lg font-bold">
+              <h2 className="text-lg sm:text-xl font-bold">
                 {isAdmin ? 'Admin · Authorized Lab Creators' : 'Admin Login'}
               </h2>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs sm:text-sm text-slate-300">
                 {isAdmin
                   ? `${allowedEmails.length} authorized @lnmiit.ac.in account(s)`
                   : 'Sign in to manage allowed lab creator emails'}
@@ -245,11 +247,11 @@ export default function AdminPanelModal({
           </form>
         ) : (
           <>
-            <div className="flex border-b border-slate-200 bg-[#F5F5FA] px-5 pt-2 gap-1.5 shrink-0">
+            <div className="flex flex-wrap border-b border-slate-200 bg-[#F5F5FA] px-5 pt-2.5 gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setAdminTab('creators')}
-                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 transition-colors ${
+                className={`px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 whitespace-nowrap transition-colors ${
                   adminTab === 'creators'
                     ? 'border-[#F84464] text-[#F84464] bg-white'
                     : 'border-transparent text-slate-500 hover:text-[#1F2533]'
@@ -260,7 +262,7 @@ export default function AdminPanelModal({
               <button
                 type="button"
                 onClick={() => setAdminTab('faculty')}
-                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 transition-colors ${
+                className={`px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                   adminTab === 'faculty'
                     ? 'border-[#F84464] text-[#F84464] bg-white'
                     : 'border-transparent text-slate-500 hover:text-[#1F2533]'
@@ -276,7 +278,7 @@ export default function AdminPanelModal({
               <button
                 type="button"
                 onClick={() => setAdminTab('users')}
-                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                className={`px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                   adminTab === 'users'
                     ? 'border-[#F84464] text-[#F84464] bg-white'
                     : 'border-transparent text-slate-500 hover:text-[#1F2533]'
@@ -288,7 +290,7 @@ export default function AdminPanelModal({
               <button
                 type="button"
                 onClick={() => setAdminTab('labs')}
-                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                className={`px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                   adminTab === 'labs'
                     ? 'border-[#F84464] text-[#F84464] bg-white'
                     : 'border-transparent text-slate-500 hover:text-[#1F2533]'
@@ -300,7 +302,7 @@ export default function AdminPanelModal({
               <button
                 type="button"
                 onClick={() => setAdminTab('timetable')}
-                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                className={`px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                   adminTab === 'timetable'
                     ? 'border-[#F84464] text-[#F84464] bg-white'
                     : 'border-transparent text-slate-500 hover:text-[#1F2533]'
@@ -312,7 +314,7 @@ export default function AdminPanelModal({
               <button
                 type="button"
                 onClick={() => setAdminTab('itSupport')}
-                className={`px-3 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                className={`px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                   adminTab === 'itSupport'
                     ? 'border-[#F84464] text-[#F84464] bg-white'
                     : 'border-transparent text-slate-500 hover:text-[#1F2533]'
