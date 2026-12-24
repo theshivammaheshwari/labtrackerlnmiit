@@ -117,8 +117,15 @@ export default function InventoryPanel({
         map[loan.itemId] = (map[loan.itemId] || 0) + (Number(loan.qty) || 1);
       }
     }
+    for (const kit of Array.isArray(lab?.btpKits) ? lab.btpKits : []) {
+      if (kit.status === 'issued' && Array.isArray(kit.items)) {
+        for (const it of kit.items) {
+          map[it.itemId] = (map[it.itemId] || 0) + (Number(it.qty) || 1);
+        }
+      }
+    }
     return map;
-  }, [loans]);
+  }, [loans, lab?.btpKits]);
 
   const stats = useMemo(() => {
     let totalUnits = 0;

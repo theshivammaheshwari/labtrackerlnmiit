@@ -21,7 +21,10 @@ export default function BtpKitsModal({
 }) {
   const [projectTitle, setProjectTitle] = useState('');
   const [facultyGuide, setFacultyGuide] = useState('');
-  const [componentsSummary, setComponentsSummary] = useState('');
+  const [extraNotes, setExtraNotes] = useState('');
+  const [selectedItemId, setSelectedItemId] = useState('');
+  const [selectedItemQty, setSelectedItemQty] = useState(1);
+  const [kitItems, setKitItems] = useState([]);
   const [issueDate, setIssueDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [dueDate, setDueDate] = useState('');
   const [members, setMembers] = useState([{ rollNo: '', name: '' }]);
@@ -32,6 +35,44 @@ export default function BtpKitsModal({
   const kits = useMemo(
     () => (Array.isArray(lab?.btpKits) ? lab.btpKits : []),
     [lab?.btpKits]
+  );
+
+  const inventory = useMemo(
+    () => (Array.isArray(lab?.inventory) ? lab.inventory : []),
+    [lab?.inventory]
+  );
+
+  const availableMap = useMemo(() => {
+    const issued = {};
+    for (const loan of Array.isArray(lab?.inventoryLoans) ? lab.inventoryLoans : []) {
+      if (loan.status === 'issued') {
+        issued[loan.itemId] = (issued[loan.itemId] || 0) + (Number(loan.qty) || 1);
+      }
+    }
+    for (const k of kits) {
+      if (k.status === 'issued' && Array.isArray(k.items)) {
+        for (const it of k.items) {
+          issued[it.itemId] = (issued[it.itemId] || 0) + (Number(it.qty) || 1);
+        }
+      }
+    }
+    for (const it of kitItems) {
+      issued[it.itemId] = (issued[it.itemId] || 0) + (Number(it.qty) || 1);
+    }
+    const map = {};
+    for (const item of inventory) {
+      const avail = Math.max(
+        0,
+        (Number(item.totalQty) || 0) - (Number(item.damagedQty) || 0) - (issued[item.id] || 0)
+      );
+      map[item.id] = avail;
+    }
+    return map;
+  }, [inventory, lab?.inventoryLoans, kits, kitItems]);
+
+  const issuableInventory = useMemo(
+    () => inventory.filter((item) => (availableMap[item.id] || 0) > 0),
+    [inventory, availableMap]
   );
 
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -65,9 +106,36 @@ export default function BtpKitsModal({
     );
   };
 
+  const handleAddKitComponent = () => {
+    const targetId = selectedItemId || issuableInventory[0]?.id || '';
+    const item = inventory.find((x) => x.id === targetId);
+    if (!item) return;
+    const avail = availableMap[item.id] || 0;
+    const qty = Math.max(1, Math.min(avail, Number(selectedItemQty) || 1));
+    if (qty <= 0 || avail <= 0) {
+      onToast?.('No available stock left for this component.');
+      return;
+    }
+    setKitItems((prev) => {
+      const existing = prev.find((p) => p.itemId === item.id);
+      if (existing) {
+        return prev.map((p) =>
+          p.itemId === item.id ? { ...p, qty: p.qty + qty } : p
+        );
+      }
+      return [...prev, { itemId: item.id, itemName: item.name, qty }];
+    });
+    setSelectedItemQty(1);
+    setSelectedItemId('');
+  };
+
   const handleIssueKit = async (e) => {
     e.preventDefault();
     if (!canEdit) return;
+    if (kitItems.length === 0 && !extraNotes.trim()) {
+      onToast?.('Please add at least one component from the Lab Inventory list.');
+      return;
+    }
     const validMembers = members
       .map((m) => ({
         rollNo: m.rollNo.trim().toUpperCase(),
@@ -80,11 +148,16 @@ export default function BtpKitsModal({
       return;
     }
 
+    const summaryParts = kitItems.map((it) => `${it.qty}x ${it.itemName}`);
+    if (extraNotes.trim()) summaryParts.push(extraNotes.trim());
+
     const entry = {
       id: `btp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       projectTitle: projectTitle.trim(),
       facultyGuide: facultyGuide.trim(),
-      componentsSummary: componentsSummary.trim(),
+      items: kitItems,
+      componentsSummary: summaryParts.join(', '),
+      extraNotes: extraNotes.trim(),
       students: validMembers,
       issueDate: issueDate || todayStr,
       dueDate: dueDate || '',
@@ -97,7 +170,8 @@ export default function BtpKitsModal({
     await onSaveKits([entry, ...kits]);
     setProjectTitle('');
     setFacultyGuide('');
-    setComponentsSummary('');
+    setKitItems([]);
+    setExtraNotes('');
     setDueDate('');
     setMembers([{ rollNo: '', name: '' }]);
   };
@@ -222,30 +296,91 @@ export default function BtpKitsModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div className="sm:col-span-3">
-                  <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
-                    Hardware Kit / Components Issued *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 1x Raspberry Pi 4 (8GB), 2x Current Sensors, 1x Breadboard Kit"
-                    value={componentsSummary}
-                    onChange={(e) => setComponentsSummary(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
-                    Issue Date
-                  </label>
-                  <input
-                    type="date"
-                    value={issueDate}
-                    onChange={(e) => setIssueDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-semibold focus:bg-white focus:outline-none"
-                  />
+              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-[#F5F5FA] p-3.5">
+                <label className="block text-xs font-semibold uppercase text-slate-500">
+                  Select Components from Lab Inventory ({issuableInventory.length} Available) *
+                </label>
+
+                {issuableInventory.length === 0 ? (
+                  <p className="text-xs text-amber-700 font-medium">
+                    No available items in Lab Inventory. Add stock in the Lab Inventory tab first, or enter custom kit details below.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={selectedItemId || issuableInventory[0]?.id || ''}
+                      onChange={(e) => setSelectedItemId(e.target.value)}
+                      className="flex-1 min-w-[220px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-[#1F2533]"
+                    >
+                      {issuableInventory.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name} ({item.category || item.itemType}) — Avail: {availableMap[item.id]}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      max={availableMap[selectedItemId || issuableInventory[0]?.id] || 1}
+                      value={selectedItemQty}
+                      onChange={(e) => setSelectedItemQty(e.target.value)}
+                      className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs sm:text-sm font-mono font-bold text-center"
+                      title="Quantity"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddKitComponent}
+                      className="px-3.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-white text-xs font-bold flex items-center gap-1 shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add to Kit
+                    </button>
+                  </div>
+                )}
+
+                {kitItems.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {kitItems.map((it) => (
+                      <span
+                        key={it.itemId}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-[#1F2533]"
+                      >
+                        <span className="font-mono text-[#F84464] font-bold">{it.qty}x</span>
+                        <span>{it.itemName}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setKitItems((prev) => prev.filter((x) => x.itemId !== it.itemId))
+                          }
+                          className="text-slate-400 hover:text-[#D91B42] ml-0.5"
+                          title="Remove component"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-1">
+                  <div className="sm:col-span-3">
+                    <input
+                      type="text"
+                      placeholder="Additional notes / accessories (optional, e.g. USB cable, power adapter)"
+                      value={extraNotes}
+                      onChange={(e) => setExtraNotes(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <input
+                      type="date"
+                      value={issueDate}
+                      onChange={(e) => setIssueDate(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none"
+                      title="Issue Date"
+                    />
+                  </div>
                 </div>
               </div>
 
