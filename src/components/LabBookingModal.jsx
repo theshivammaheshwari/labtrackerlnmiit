@@ -395,7 +395,7 @@ export default function LabBookingModal({
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Lab Creator ke approve karne ke baad aap Student Roll No Excel aur Quiz Password share kar paayenge.
+                    Once the Lab In-Charge approves your booking, you can upload the Student Roll No. Excel sheet and set the Quiz Password.
                   </p>
 
                   {slotPickerOpen && (
@@ -538,8 +538,8 @@ export default function LabBookingModal({
           ) : !canEdit && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <strong>Only Verified Faculty / Staff can book PC Labs.</strong> Agar aap Faculty ya Staff hain, toh{' '}
-                <strong>My Profile</strong> mein Role = <strong>Faculty</strong> ya <strong>Staff</strong> save karein (one-time Admin approval ke baad Verified badge mil jayega).
+                <strong>Only Verified Faculty / Staff can book PC Labs.</strong> If you are a Faculty or Staff member, please save your Role as{' '}
+                <strong>Faculty</strong> or <strong>Staff</strong> in <strong>My Profile</strong> to request one-time Admin verification.
               </div>
               {user && onOpenProfile && (
                 <button

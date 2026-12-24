@@ -2334,7 +2334,7 @@ export default function App() {
               ) : (
                 <span
                   className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-xs font-semibold text-slate-500"
-                  title="Ek Lab Creator maximum 2 labs hi bana sakta hai"
+                  title="Each Lab Creator may create a maximum of 2 labs"
                 >
                   Lab Limit (2/2)
                 </span>
@@ -2410,7 +2410,7 @@ export default function App() {
             </div>
             <h2 className="text-lg font-bold text-[#1F2533]">No Labs Added Yet</h2>
             <p className="text-sm text-slate-500 max-w-md mx-auto">
-              LNMIIT `@lnmiit.ac.in` account se Sign In karke apni pehli lab create karein. Uske baad koi bhi user aapki lab ka live status dekh sakta hai.
+              Sign in with your `@lnmiit.ac.in` account to create your first lab. Once created, authorized campus users can view its live status.
             </p>
             <button
               type="button"

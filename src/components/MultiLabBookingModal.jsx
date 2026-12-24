@@ -478,7 +478,7 @@ export default function MultiLabBookingModal({
                 Multi-Lab Booking &amp; Batch Quiz Manager
               </h2>
               <p className="text-xs sm:text-sm text-slate-300">
-                Ek hi form se multiple PC labs book karein · Auto-split Student Excel &amp; Quiz Password
+                Book multiple PC labs in a single request · Auto-split Student Excel &amp; Quiz Password
               </p>
             </div>
           </div>
@@ -527,8 +527,8 @@ export default function MultiLabBookingModal({
             !isVerifiedFaculty ? (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <strong>Only Verified Faculty / Staff can book PC Labs.</strong> Agar aap Faculty ya Staff hain, toh{' '}
-                  <strong>My Profile</strong> mein Role = <strong>Faculty</strong> ya <strong>Staff</strong> save karein (one-time Admin approval ke baad Verified badge mil jayega).
+                  <strong>Only Verified Faculty / Staff can book PC Labs.</strong> If you are a Faculty or Staff member, please save your Role as{' '}
+                  <strong>Faculty</strong> or <strong>Staff</strong> in <strong>My Profile</strong> to request one-time Admin verification.
                 </div>
                 {user && onOpenProfile && (
                   <button

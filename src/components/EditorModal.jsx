@@ -1158,7 +1158,7 @@ export default function EditorModal({
                   maxLength={3000}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. Mouse click nahi ho raha. IP assign karna hai."
+                  placeholder="e.g. Left mouse button unresponsive; static IP assignment required."
                   className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3.5 py-2.5 text-sm text-[#1F2533] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white resize-y"
                 />
               </div>
@@ -1196,7 +1196,7 @@ export default function EditorModal({
                 <div className="rounded-xl border border-slate-200 bg-[#F5F5FA] p-3.5 space-y-2">
                   <div className="text-xs font-bold text-[#1F2533] flex items-center gap-1.5">
                     <Wrench className="w-3.5 h-3.5 text-[#F84464]" />
-                    Escalate to IT Support (Agar khud repair na ho)
+                    Escalate to IT Support (If unable to repair locally)
                   </div>
                   {itSupportList.length === 0 ? (
                     <p className="text-[11px] text-slate-500">

@@ -126,11 +126,11 @@ export default function UserProfileModal({
               </select>
               {roleLocked ? (
                 <p className="mt-1 text-[10px] font-semibold text-slate-500">
-                  Role locked (ek baar choose karne ke baad change nahi ho sakta).
+                  Role locked (cannot be changed after saving).
                 </p>
               ) : (
                 <p className="mt-1 text-[10px] text-amber-700 font-medium">
-                  Dhyan se choose karein: Save ke baad Role fix ho jaayega.
+                  Select carefully: Role will be permanently locked after saving.
                 </p>
               )}
             </div>
@@ -174,7 +174,7 @@ export default function UserProfileModal({
               />
               {idLocked && (
                 <p className="mt-1 text-[10px] font-semibold text-slate-500">
-                  ID locked (ek baar save hone ke baad change nahi ho sakti).
+                  ID locked (cannot be changed once saved).
                 </p>
               )}
             </div>
@@ -205,14 +205,14 @@ export default function UserProfileModal({
               <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>
                 {facultyRequestStatus === 'pending'
-                  ? `Aapki ${role} verification request Admin ke paas pending hai. Approve hote hi Verified badge mil jayega.`
-                  : `${role} select karke Save karne par Admin ke paas one-time verification request jayegi. Approve hone par PC Lab booking unlock ho jayegi.`}
+                  ? `Your ${role} verification request is pending Admin approval. A Verified badge will be granted once approved.`
+                  : `Saving with Role = ${role} sends a one-time verification request to the Admin. PC Lab booking unlocks upon approval.`}
               </span>
             </div>
           )}
 
           <p className="text-[11px] text-slate-500">
-            Ye details save karne par har component request mein automatically fill ho jayengi.
+            Saved details will automatically pre-fill across all component and booking requests.
           </p>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">

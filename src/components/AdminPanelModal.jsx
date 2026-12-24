@@ -1064,7 +1064,7 @@ export default function AdminPanelModal({
                       IT Support Team Emails (PC Floor Map Escalations)
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Yahan added IT emails sabhi Lab Owners ko dropdown mein dikhengi. Lab Owner kisi bhi PC issue ko IT ko assign kar sakta hai, aur sirf IT ya Lab Owner ticket status change kar payega.
+                      IT Support emails added here are available in the escalation dropdown for all Lab Owners. Only IT Support members or the Lab Owner can update ticket status.
                     </p>
                   </div>
 
