@@ -97,6 +97,8 @@ export default function AdminPanelModal({
   // Admin Timetable Quick-Fill state
   const [ttEntries, setTtEntries] = useState([]);
   const [ttCourse, setTtCourse] = useState('');
+  const [ttFaculty, setTtFaculty] = useState('');
+  const [ttTa, setTtTa] = useState('');
   const [ttValidFrom, setTtValidFrom] = useState('');
   const [ttValidTo, setTtValidTo] = useState('');
   const [ttDays, setTtDays] = useState([]);
@@ -862,6 +864,25 @@ export default function AdminPanelModal({
                         </div>
                       </div>
 
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={ttFaculty}
+                          onChange={(e) => setTtFaculty(e.target.value)}
+                          placeholder="Faculty Name (Optional, e.g. Dr. R. Verma)"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-[#1F2533]"
+                        />
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={ttTa}
+                          onChange={(e) => setTtTa(e.target.value)}
+                          placeholder="Assigned TA(s) (Optional, e.g. Aman, Priya)"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-[#1F2533]"
+                        />
+                      </div>
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                         <div className="flex items-center gap-2">
                           <div className="flex-1">
@@ -934,7 +955,7 @@ export default function AdminPanelModal({
 
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <span className="text-[11px] text-slate-500">
-                          Course name same rahega — doosre din alag time add karne ke liye bas Day &amp; Time badal kar dubara Add karein.
+                          Tip: Keep the course name and simply change Day &amp; Time to add another slot for the same course.
                         </span>
                         <button
                           type="button"
@@ -977,6 +998,8 @@ export default function AdminPanelModal({
                               startTime: ttStartTime,
                               endTime: ttEndTime,
                               course,
+                              facultyName: ttFaculty.trim(),
+                              taNames: ttTa.trim(),
                               validFrom: ttValidFrom || '',
                               validTo: ttValidTo || '',
                             }));
@@ -1026,6 +1049,13 @@ export default function AdminPanelModal({
                                       <div className="text-[11px] font-mono text-slate-600">
                                         {formatTime12h(item.startTime)} – {formatTime12h(item.endTime)}
                                       </div>
+                                      {(item.facultyName || item.taNames) && (
+                                        <div className="text-[10px] text-slate-600 truncate">
+                                          {item.facultyName ? `Faculty: ${item.facultyName}` : ''}
+                                          {item.facultyName && item.taNames ? ' · ' : ''}
+                                          {item.taNames ? `TA: ${item.taNames}` : ''}
+                                        </div>
+                                      )}
                                       {(item.validFrom || item.validTo) && (
                                         <div className="text-[10px] text-slate-400">
                                           {item.validFrom || '…'} → {item.validTo || '…'}

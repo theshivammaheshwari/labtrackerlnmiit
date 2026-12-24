@@ -673,6 +673,12 @@ export default function LabBookingModal({
                                   <div className="font-mono text-[11px] text-slate-700 mt-1">
                                     {formatTime12h(item.startTime)} – {formatTime12h(item.endTime)}
                                   </div>
+                                  {(item.facultyName || item.taNames) && (
+                                    <div className="text-[10px] text-slate-600 mt-0.5 leading-tight">
+                                      {item.facultyName && <div>Fac: {item.facultyName}</div>}
+                                      {item.taNames && <div>TA: {item.taNames}</div>}
+                                    </div>
+                                  )}
                                 </div>
                               ))}
 

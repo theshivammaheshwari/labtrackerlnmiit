@@ -29,11 +29,42 @@ export default function NoDuesModal({
       const matching = loans.filter(
         (ln) => String(ln.rollNo || '').trim().toUpperCase() === normalized
       );
-      const pending = matching.filter((ln) => ln.status === 'issued');
-      const damaged = matching.filter((ln) => ln.status === 'damaged');
-      const returned = matching.filter((ln) => ln.status === 'returned');
+      const btpKits = Array.isArray(lab.btpKits) ? lab.btpKits : [];
+      const matchingKits = btpKits.filter((kit) =>
+        (kit.students || []).some(
+          (st) => String(st.rollNo || '').trim().toUpperCase() === normalized
+        )
+      );
+      const kitPending = matchingKits
+        .filter((k) => k.status === 'issued')
+        .map((k) => ({
+          itemName: `BTP Kit: ${k.projectTitle}`,
+          qty: 1,
+          issueDate: k.issueDate,
+          notes: k.componentsSummary,
+        }));
+      const kitDamaged = matchingKits
+        .filter((k) => k.status === 'damaged')
+        .map((k) => ({
+          itemName: `BTP Kit: ${k.projectTitle}`,
+          qty: 1,
+          notes: k.remarks || k.componentsSummary,
+        }));
+
+      const pending = [...matching.filter((ln) => ln.status === 'issued'), ...kitPending];
+      const damaged = [...matching.filter((ln) => ln.status === 'damaged'), ...kitDamaged];
+      const returned = [
+        ...matching.filter((ln) => ln.status === 'returned'),
+        ...matchingKits.filter((k) => k.status === 'returned'),
+      ];
       if (!detectedName && matching[0]?.borrowerName) {
         detectedName = matching[0].borrowerName;
+      }
+      if (!detectedName && matchingKits[0]) {
+        const stu = (matchingKits[0].students || []).find(
+          (s) => String(s.rollNo || '').trim().toUpperCase() === normalized
+        );
+        if (stu?.name) detectedName = stu.name;
       }
       totalPending += pending.length;
       totalDamaged += damaged.length;

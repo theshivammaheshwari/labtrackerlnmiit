@@ -40,6 +40,7 @@ import {
   Wrench,
   BookOpen,
   Megaphone,
+  Cpu,
 } from 'lucide-react';
 import {
   auth,
@@ -94,6 +95,7 @@ import MultiLabBookingModal from './components/MultiLabBookingModal';
 import ItTicketsModal from './components/ItTicketsModal';
 import LabManualsModal from './components/LabManualsModal';
 import LabNoticeModal from './components/LabNoticeModal';
+import BtpKitsModal from './components/BtpKitsModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -221,6 +223,7 @@ export default function App() {
   const [itTicketsModalOpen, setItTicketsModalOpen] = useState(false);
   const [manualsModalOpen, setManualsModalOpen] = useState(false);
   const [noticeModalOpen, setNoticeModalOpen] = useState(false);
+  const [btpKitsModalOpen, setBtpKitsModalOpen] = useState(false);
   const [facultyRequests, setFacultyRequests] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
@@ -2516,6 +2519,21 @@ export default function App() {
                     </span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setBtpKitsModalOpen(true)}
+                  className="px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 border bg-white text-[#1F2533] border-slate-200 hover:border-[#F84464] transition-all"
+                  title="Track BTP / Capstone Project Hardware Kits & Group Allocations"
+                >
+                  <Cpu className="w-4 h-4 text-[#F84464]" />
+                  <span>
+                    BTP / Project Kits (
+                    {Array.isArray(selectedLab?.btpKits)
+                      ? selectedLab.btpKits.filter((k) => k.status === 'issued').length
+                      : 0}
+                    )
+                  </span>
+                </button>
               </div>
 
               {activeSection === 'pcs' && (
@@ -3588,6 +3606,29 @@ export default function App() {
             } catch (err) {
               console.error('Save notices error:', err);
               showToast('Could not save lab notices.');
+            }
+          }}
+          onToast={showToast}
+        />
+      )}
+
+      {selectedLab && (
+        <BtpKitsModal
+          open={btpKitsModalOpen}
+          lab={selectedLab}
+          canEdit={canEdit}
+          onClose={() => setBtpKitsModalOpen(false)}
+          onSaveKits={async (nextKits) => {
+            if (!canEdit || !selectedLab?.id) return;
+            try {
+              await updateDoc(doc(db, 'labs', selectedLab.id), {
+                btpKits: nextKits,
+                updatedAt: new Date().toISOString(),
+              });
+              showToast('BTP / Project Kits updated!');
+            } catch (err) {
+              console.error('Save BTP kits error:', err);
+              showToast('Could not save BTP kits.');
             }
           }}
           onToast={showToast}
