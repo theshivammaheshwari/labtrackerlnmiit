@@ -41,6 +41,8 @@ import {
   BookOpen,
   Megaphone,
   Cpu,
+  ShieldCheck,
+  Activity,
 } from 'lucide-react';
 import {
   auth,
@@ -96,6 +98,8 @@ import ItTicketsModal from './components/ItTicketsModal';
 import LabManualsModal from './components/LabManualsModal';
 import LabNoticeModal from './components/LabNoticeModal';
 import BtpKitsModal from './components/BtpKitsModal';
+import LabSafetyModal, { getSafetySummary } from './components/LabSafetyModal';
+import UtilizationHeatmapModal from './components/UtilizationHeatmapModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -224,6 +228,8 @@ export default function App() {
   const [manualsModalOpen, setManualsModalOpen] = useState(false);
   const [noticeModalOpen, setNoticeModalOpen] = useState(false);
   const [btpKitsModalOpen, setBtpKitsModalOpen] = useState(false);
+  const [safetyModalOpen, setSafetyModalOpen] = useState(false);
+  const [heatmapModalOpen, setHeatmapModalOpen] = useState(false);
   const [facultyRequests, setFacultyRequests] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
@@ -736,6 +742,10 @@ export default function App() {
       return true;
     });
   }, [selectedLab?.notices, todayStr]);
+  const safetySummary = useMemo(
+    () => getSafetySummary(selectedLab?.safetyCompliance, todayStr),
+    [selectedLab?.safetyCompliance, todayStr]
+  );
 
   // Listen to Component Requests for the selected lab (all for owner, own requests for student/faculty)
   useEffect(() => {
@@ -1882,7 +1892,22 @@ export default function App() {
                   CSV
                 </button>
 
-                {canEdit && (
+                {selectedLab && (
+              <button
+                type="button"
+                onClick={() => setSafetyModalOpen(true)}
+                className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors ${
+                  safetySummary.status === 'compliant'
+                    ? 'border-emerald-300 bg-emerald-50 text-[#1EA83C] hover:bg-emerald-100'
+                    : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                }`}
+                title="View or update Lab Safety & Compliance Readiness"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Safety: {safetySummary.label}</span>
+              </button>
+            )}
+            {canEdit && (
                   <>
                     <button
                       type="button"
@@ -2304,6 +2329,15 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setHeatmapModalOpen(true)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:border-[#F84464] text-xs font-semibold text-[#1F2533] flex items-center gap-1.5 shadow-sm transition-colors"
+                  title="View Weekly Lab Utilization & Peak-Hour Analytics Heatmap"
+                >
+                  <Activity className="w-4 h-4 text-[#F84464]" />
+                  Utilization Heatmap
+                </button>
+                <button
+                  type="button"
                   onClick={() => setMultiBookingOpen(true)}
                   className="px-3.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition-colors"
                   title="Book multiple PC Labs together for the same date & time slot"
@@ -2353,6 +2387,21 @@ export default function App() {
               </button>
             ) : null}
 
+            {selectedLab && (
+              <button
+                type="button"
+                onClick={() => setSafetyModalOpen(true)}
+                className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors ${
+                  safetySummary.status === 'compliant'
+                    ? 'border-emerald-300 bg-emerald-50 text-[#1EA83C] hover:bg-emerald-100'
+                    : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                }`}
+                title="View or update Lab Safety & Compliance Readiness"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Safety: {safetySummary.label}</span>
+              </button>
+            )}
             {canEdit && (
               <>
                 <button
@@ -2459,7 +2508,22 @@ export default function App() {
                           {n.message && <p className="text-xs opacity-90">{n.message}</p>}
                         </div>
                       </div>
-                      {canEdit && (
+                      {selectedLab && (
+              <button
+                type="button"
+                onClick={() => setSafetyModalOpen(true)}
+                className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors ${
+                  safetySummary.status === 'compliant'
+                    ? 'border-emerald-300 bg-emerald-50 text-[#1EA83C] hover:bg-emerald-100'
+                    : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                }`}
+                title="View or update Lab Safety & Compliance Readiness"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Safety: {safetySummary.label}</span>
+              </button>
+            )}
+            {canEdit && (
                         <button
                           type="button"
                           onClick={() => setNoticeModalOpen(true)}
@@ -2599,7 +2663,22 @@ export default function App() {
                       <span>My Reported Issues ({issueReports.length})</span>
                     </button>
                   )}
-                  {canEdit && (
+                  {selectedLab && (
+              <button
+                type="button"
+                onClick={() => setSafetyModalOpen(true)}
+                className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors ${
+                  safetySummary.status === 'compliant'
+                    ? 'border-emerald-300 bg-emerald-50 text-[#1EA83C] hover:bg-emerald-100'
+                    : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                }`}
+                title="View or update Lab Safety & Compliance Readiness"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Safety: {safetySummary.label}</span>
+              </button>
+            )}
+            {canEdit && (
                     <>
                       <button
                         type="button"
@@ -3780,6 +3859,36 @@ export default function App() {
         onClose={() => setMultiBookingOpen(false)}
         onOpenProfile={() => setUserProfileOpen(true)}
         onToast={showToast}
+      />
+
+      {selectedLab && (
+        <LabSafetyModal
+          open={safetyModalOpen}
+          lab={selectedLab}
+          canEdit={canEdit}
+          onClose={() => setSafetyModalOpen(false)}
+          onSaveSafety={async (nextSafety) => {
+            if (!canEdit || !selectedLab?.id) return;
+            try {
+              await updateDoc(doc(db, 'labs', selectedLab.id), {
+                safetyCompliance: nextSafety,
+                updatedAt: new Date().toISOString(),
+              });
+              showToast('Lab Safety & Compliance checklist saved!');
+              setSafetyModalOpen(false);
+            } catch (err) {
+              console.error('Save safety error:', err);
+              showToast('Could not save safety checklist.');
+            }
+          }}
+        />
+      )}
+
+      <UtilizationHeatmapModal
+        open={heatmapModalOpen}
+        labs={labs}
+        user={user}
+        onClose={() => setHeatmapModalOpen(false)}
       />
 
       <AllLabsOverviewModal
