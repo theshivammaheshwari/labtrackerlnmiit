@@ -81,6 +81,7 @@ export const GRID_FIXTURES = {
   ...buildFixtureGroup('fx_whiteboard', 4, 'Whiteboard', 'BRD', 'whiteboard', BOARD_CATS),
   ...buildFixtureGroup('fx_almirah', 6, 'Almirah', 'ALM', 'almirah', ALMIRAH_CATS),
   ...buildFixtureGroup('fx_gate', 2, 'Entry Gate', 'GT', 'gate', GATE_CATS),
+  ...buildFixtureGroup('fx_pc', 30, 'Computer / PC', 'PC', 'pc', LAB_TYPES.computer.categories),
 };
 
 export const FIXTURE_IDS = Object.keys(GRID_FIXTURES);

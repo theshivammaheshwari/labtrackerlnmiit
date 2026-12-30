@@ -32,6 +32,8 @@ export default function EditorModal({
   onAssignToIt,
 }) {
   const isFixture = isFixtureId(pcId);
+  const isPcFixture = isFixture && GRID_FIXTURES[pcId]?.type === 'pc';
+  const isPcStation = (labType === 'computer' && !isFixture) || isPcFixture;
   const unitLabel = isFixture
     ? GRID_FIXTURES[pcId].label
     : LAB_TYPES[labType]?.unitLabel || 'PC';
@@ -237,7 +239,7 @@ export default function EditorModal({
             }`}
           >
             <Cpu className="w-3.5 h-3.5" />
-            {labType === 'computer' && !isFixture ? 'PC Configuration' : 'Equipment & Calibration'}
+            {isPcStation ? 'PC Configuration' : 'Equipment & Calibration'}
           </button>
         </div>
 
@@ -252,7 +254,7 @@ export default function EditorModal({
                   </div>
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {(labType === 'computer' && !isFixture
+                  {(isPcStation
                     ? [
                         { label: 'IP Address', value: asset?.ip, mono: true },
                         { label: 'Operating System (OS)', value: asset?.os },
@@ -374,7 +376,7 @@ export default function EditorModal({
             ) : (
               <form onSubmit={handleAssetSubmit} className="p-6 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {labType === 'computer' && !isFixture && (
+                  {isPcStation && (
                     <>
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
@@ -419,7 +421,7 @@ export default function EditorModal({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      {labType === 'computer' ? 'CPU_Model' : 'Machine / Instrument Model'}
+                      {isPcStation ? 'CPU_Model' : 'Machine / Instrument Model'}
                     </label>
                     <input
                       type="text"
@@ -1192,7 +1194,7 @@ export default function EditorModal({
                 </div>
               </div>
 
-              {labType === 'computer' && !isFixture && onAssignToIt && (
+              {isPcStation && onAssignToIt && (
                 <div className="rounded-xl border border-slate-200 bg-[#F5F5FA] p-3.5 space-y-2">
                   <div className="text-xs font-bold text-[#1F2533] flex items-center gap-1.5">
                     <Wrench className="w-3.5 h-3.5 text-[#F84464]" />

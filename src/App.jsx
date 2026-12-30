@@ -163,6 +163,9 @@ function FixtureIcon({ id, className = 'w-4 h-4' }) {
       </svg>
     );
   }
+  if (type === 'pc') {
+    return <Monitor className={className} aria-hidden="true" />;
+  }
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
       <rect x="3" y="4" width="18" height="13" rx="1.5" />
@@ -1064,10 +1067,18 @@ export default function App() {
     return all;
   }, [placedSet, totalPcs]);
 
+  const visibleFixtureIds = useMemo(
+    () =>
+      FIXTURE_IDS.filter(
+        (fxId) => labType !== 'computer' || GRID_FIXTURES[fxId]?.type !== 'pc'
+      ),
+    [labType]
+  );
+
   const unplacedIds = useMemo(() => {
-    const unplacedFixtures = FIXTURE_IDS.filter((fxId) => !placedSet.has(fxId));
+    const unplacedFixtures = visibleFixtureIds.filter((fxId) => !placedSet.has(fxId));
     return [...unplacedFixtures, ...unplacedPcIds];
-  }, [placedSet, unplacedPcIds]);
+  }, [visibleFixtureIds, placedSet, unplacedPcIds]);
 
   const counts = useMemo(() => {
     const c = { ok: 0, open: 0, progress: 0, resolved: 0, reserved: 0 };
@@ -1522,7 +1533,8 @@ export default function App() {
     source = 'pc_editor',
     sourceReportId = null,
   }) => {
-    if (!canEdit || !selectedLab?.id || labType !== 'computer' || !itMember?.email) return;
+    if (!canEdit || !selectedLab?.id || (!itMember?.email)) return;
+    if (labType !== 'computer' && GRID_FIXTURES[pcId]?.type !== 'pc') return;
     const now = new Date().toISOString();
     const asset = assetsMap[pcId] || {};
     const pcLabel = stationName(pcId, 'computer');
@@ -3426,13 +3438,13 @@ export default function App() {
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {arranging && FIXTURE_IDS.some((fxId) => !placedSet.has(fxId)) && (
+                    {arranging && visibleFixtureIds.some((fxId) => !placedSet.has(fxId)) && (
                       <div>
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                          Lab Fixtures (Projectors ×4 · Screens ×4 · Boards ×4 · Almirahs ×6 · Entry Gates ×2)
+                          Lab Fixtures{labType !== 'computer' ? ' & Computers (PC 1–PC 30)' : ''} (Projectors ×4 · Screens ×4 · Boards ×4 · Almirahs ×6 · Entry Gates ×2)
                         </p>
                         <div className="flex flex-wrap gap-1.5">
-                          {FIXTURE_IDS.filter((fxId) => !placedSet.has(fxId)).map((id) => {
+                          {visibleFixtureIds.filter((fxId) => !placedSet.has(fxId)).map((id) => {
                             const state = records[id]?.status || 'ok';
                             const style = STATUS_STYLES[state];
                             const isPicked = canEdit && arranging && !bulkMode && picked === id;
