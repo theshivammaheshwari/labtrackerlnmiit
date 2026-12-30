@@ -3330,9 +3330,13 @@ export default function App() {
                                 {labType === 'ece' ? (
                                   (() => {
                                     const bItems = assetsMap[id]?.benchItems || defaultBenchEquipment();
+                                    const activeEqs = ECE_BENCH_EQUIPMENT.filter((eq) => {
+                                      const slot = bItems[eq.code] || { qty: eq.defaultQty };
+                                      return (Number(slot.qty) || 0) > 0;
+                                    });
                                     return (
                                       <div className="mt-1 w-full grid grid-cols-4 gap-0.5 px-0.5">
-                                        {ECE_BENCH_EQUIPMENT.map((eq) => {
+                                        {activeEqs.map((eq) => {
                                           const slot = bItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
                                           const qty = Number(slot.qty) || 0;
                                           const isFaulty = slot.status === 'faulty';
@@ -3341,9 +3345,7 @@ export default function App() {
                                               key={eq.code}
                                               title={`${eq.name}: Qty ${qty} (${isFaulty ? 'Faulty' : 'OK'})`}
                                               className={`rounded-[3px] px-0.5 py-[1px] text-[7px] sm:text-[8px] font-mono font-bold leading-tight text-center truncate border ${
-                                                qty === 0
-                                                  ? 'bg-slate-100 text-slate-400 border-slate-200 border-dashed'
-                                                  : isFaulty
+                                                isFaulty
                                                   ? 'bg-[#F84464] text-white border-[#D91B42]'
                                                   : 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/40'
                                               }`}
