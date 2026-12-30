@@ -43,6 +43,7 @@ import {
   Cpu,
   ShieldCheck,
   Activity,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   auth,
@@ -100,6 +101,7 @@ import LabNoticeModal from './components/LabNoticeModal';
 import BtpKitsModal from './components/BtpKitsModal';
 import LabSafetyModal, { getSafetySummary } from './components/LabSafetyModal';
 import UtilizationHeatmapModal from './components/UtilizationHeatmapModal';
+import ActionMenu from './components/ActionMenu';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -1874,136 +1876,98 @@ export default function App() {
 
             {selectedLab && (
               <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadFile(
-                      `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-backup.json`,
-                      'application/json',
-                      JSON.stringify({ version: 3, records, layout }, null, 2)
-                    )
-                  }
-                  className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center gap-1.5 transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  JSON
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadFile(
-                      `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-report.csv`,
-                      'text/csv;charset=utf-8',
-                      buildCsv(records, totalPcs)
-                    )
-                  }
-                  className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center gap-1.5 transition-colors"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  CSV
-                </button>
-
-                {selectedLab && (
-              <button
-                type="button"
-                onClick={() => setSafetyModalOpen(true)}
-                className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors ${
-                  safetySummary.status === 'compliant'
-                    ? 'border-emerald-300 bg-emerald-50 text-[#1EA83C] hover:bg-emerald-100'
-                    : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                }`}
-                title="View or update Lab Safety & Compliance Readiness"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Safety: {safetySummary.label}</span>
-              </button>
-            )}
-            {canEdit && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const csv = buildMaintenanceLogCsv(historyMap, totalPcs, exportFilter);
-                        if (!csv) {
-                          showToast('No maintenance log entries match the selected period.');
-                          return;
-                        }
+                <ActionMenu
+                  label="Exports & Backup"
+                  icon={Download}
+                  variant="nav"
+                  align="right"
+                  title="Export lab reports, Excel logs, PDFs, or restore backup"
+                  items={[
+                    { heading: 'Quick Exports' },
+                    {
+                      label: 'Status Report (CSV)',
+                      icon: FileSpreadsheet,
+                      onClick: () =>
                         downloadFile(
-                          `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-maintenance-log.csv`,
+                          `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-report.csv`,
                           'text/csv;charset=utf-8',
-                          csv
-                        );
-                        showToast('Maintenance log downloaded for Excel.');
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 flex items-center gap-1.5 transition-colors"
-                      title="Download full Maintenance Log (Start to End) in Excel CSV"
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                      Log (Excel)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const csv = buildReservedLogCsv(reservedHistoryMap, totalPcs, labType, exportFilter);
-                        if (!csv) {
-                          showToast('No reserved log entries match the selected period.');
-                          return;
-                        }
+                          buildCsv(records, totalPcs)
+                        ),
+                    },
+                    {
+                      label: 'Floor Map Backup (JSON)',
+                      icon: Download,
+                      onClick: () =>
                         downloadFile(
-                          `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-reserved-log.csv`,
-                          'text/csv;charset=utf-8',
-                          csv
-                        );
-                        showToast('Reserved log downloaded for Excel.');
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-xs font-semibold text-violet-200 flex items-center gap-1.5 transition-colors"
-                      title="Download full Reserved Log in Excel CSV"
-                    >
-                      <Lock className="w-3.5 h-3.5" />
-                      Reserved (Excel)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const ok = downloadMaintenanceRegisterPdf(
-                          selectedLab,
-                          historyMap,
-                          totalPcs,
-                          labType,
-                          exportFilter
-                        );
-                        if (!ok) showToast('No maintenance log entries match the selected period.');
-                        else showToast('Official Maintenance Register (PDF) downloaded!');
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-[#F84464] border border-white/20 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
-                      title="Download Official Maintenance Register (PDF) with Index & Signatures"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Maint. PDF
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        downloadCompleteLabWorkbook(selectedLab, records, totalPcs, labType, canEdit, exportFilter);
-                        showToast('Complete multi-sheet Excel (.xlsx) downloaded!');
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition-colors"
-                      title="Download Complete Lab Report (Summary, Status, Maintenance Log, Reserved Log, Config, IoT Stock & Register) in .xlsx"
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                      All Data (.xlsx)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center gap-1.5 transition-colors"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      Restore
-                    </button>
-                  </>
-                )}
+                          `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-backup.json`,
+                          'application/json',
+                          JSON.stringify({ version: 3, records, layout }, null, 2)
+                        ),
+                    },
+                    ...(canEdit
+                      ? [
+                          { heading: 'Registers & Complete Workbook' },
+                          {
+                            label: 'Complete Lab Workbook (.xlsx)',
+                            icon: FileSpreadsheet,
+                            onClick: () => {
+                              downloadCompleteLabWorkbook(selectedLab, records, totalPcs, labType, canEdit, exportFilter);
+                              showToast('Complete multi-sheet Excel (.xlsx) downloaded!');
+                            },
+                          },
+                          {
+                            label: 'Maintenance Register (PDF)',
+                            icon: Download,
+                            onClick: () => {
+                              const ok = downloadMaintenanceRegisterPdf(selectedLab, historyMap, totalPcs, labType, exportFilter);
+                              if (!ok) showToast('No maintenance log entries match the selected period.');
+                              else showToast('Official Maintenance Register (PDF) downloaded!');
+                            },
+                          },
+                          {
+                            label: 'Maintenance Log (Excel)',
+                            icon: FileSpreadsheet,
+                            onClick: () => {
+                              const csv = buildMaintenanceLogCsv(historyMap, totalPcs, exportFilter);
+                              if (!csv) {
+                                showToast('No maintenance log entries match the selected period.');
+                                return;
+                              }
+                              downloadFile(
+                                `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-maintenance-log.csv`,
+                                'text/csv;charset=utf-8',
+                                csv
+                              );
+                              showToast('Maintenance log downloaded for Excel.');
+                            },
+                          },
+                          {
+                            label: 'Reserved Log (Excel)',
+                            icon: Lock,
+                            onClick: () => {
+                              const csv = buildReservedLogCsv(reservedHistoryMap, totalPcs, labType, exportFilter);
+                              if (!csv) {
+                                showToast('No reserved log entries match the selected period.');
+                                return;
+                              }
+                              downloadFile(
+                                `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-reserved-log.csv`,
+                                'text/csv;charset=utf-8',
+                                csv
+                              );
+                              showToast('Reserved log downloaded for Excel.');
+                            },
+                          },
+                          { heading: 'Backup' },
+                          {
+                            label: 'Restore Backup (.json)',
+                            icon: Upload,
+                            onClick: () => fileInputRef.current?.click(),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -2321,53 +2285,47 @@ export default function App() {
                   <Search className="w-4 h-4 text-[#F84464]" />
                   Search All Labs
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setNoDuesOpen(true)}
-                  className="px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-[#1EA83C] flex items-center gap-1.5 shadow-sm transition-colors"
-                  title="Check student pending/damaged items across all labs & download No-Dues PDF"
-                >
-                  <FileCheck2 className="w-4 h-4" />
-                  No-Dues Check
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAllLabsOpen(true)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#1F2533] flex items-center gap-1.5 shadow-sm transition-colors"
-                  title="View Institute-wide Dashboard across all labs"
-                >
-                  <BarChart3 className="w-4 h-4 text-[#F84464]" />
-                  All Labs Overview ({labs.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHeatmapModalOpen(true)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:border-[#F84464] text-xs font-semibold text-[#1F2533] flex items-center gap-1.5 shadow-sm transition-colors"
-                  title="View Weekly Lab Utilization & Peak-Hour Analytics Heatmap"
-                >
-                  <Activity className="w-4 h-4 text-[#F84464]" />
-                  Utilization Heatmap
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMultiBookingOpen(true)}
-                  className="px-3.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition-colors"
-                  title="Book multiple PC Labs together for the same date & time slot"
-                >
-                  <Layers className="w-4 h-4 text-[#F84464]" />
-                  Multi-Lab Booking
-                </button>
-                {(isItSupport || isAdmin) && (
-                  <button
-                    type="button"
-                    onClick={() => setItTicketsModalOpen(true)}
-                    className="px-3.5 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm transition-colors"
-                    title="View & update PC repair tickets assigned to IT Support"
-                  >
-                    <Wrench className="w-4 h-4" />
-                    IT Tickets
-                  </button>
-                )}
+                <ActionMenu
+                  label="Campus Tools"
+                  icon={BarChart3}
+                  variant="dark"
+                  align="right"
+                  title="Institute-wide dashboards, utilization, No-Dues & multi-lab booking"
+                  items={[
+                    { heading: 'Institute Dashboards' },
+                    {
+                      label: `All Labs Overview (${labs.length})`,
+                      icon: BarChart3,
+                      onClick: () => setAllLabsOpen(true),
+                    },
+                    {
+                      label: 'Utilization Heatmap',
+                      icon: Activity,
+                      onClick: () => setHeatmapModalOpen(true),
+                    },
+                    { heading: 'Booking & Clearance' },
+                    {
+                      label: 'Multi-Lab PC Booking',
+                      icon: Layers,
+                      onClick: () => setMultiBookingOpen(true),
+                    },
+                    {
+                      label: 'No-Dues Verification',
+                      icon: FileCheck2,
+                      onClick: () => setNoDuesOpen(true),
+                    },
+                    ...(isItSupport || isAdmin
+                      ? [
+                          { heading: 'IT Support' },
+                          {
+                            label: 'IT Repair Tickets',
+                            icon: Wrench,
+                            onClick: () => setItTicketsModalOpen(true),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
               </>
             )}
             {canCreateLab ? (
@@ -2415,53 +2373,47 @@ export default function App() {
               </button>
             )}
             {canEdit && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setNoticeModalOpen(true)}
-                  className="px-3 py-2 rounded-lg bg-[#FFF0F3] border border-[#F84464]/40 hover:bg-rose-100 text-xs font-semibold text-[#D91B42] flex items-center gap-1.5 shadow-sm"
-                  title="Post Lab Notice or Scheduled Downtime Banner"
-                >
-                  <Megaphone className="w-3.5 h-3.5" />
-                  Notices
-                  {activeLabNotices.length > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] font-mono">
-                      {activeLabNotices.length}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNotesModalOpen(true)}
-                  className="px-3 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
-                  title="Private In-Charge Notes (Only visible to you)"
-                >
-                  <Lock className="w-3.5 h-3.5 text-emerald-300" />
-                  <StickyNote className="w-3.5 h-3.5" />
-                  Private Notes
-                  {privateNotes.filter((n) => !n.done).length > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-[10px] font-mono">
-                      {privateNotes.filter((n) => !n.done).length}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setProfileModal({ open: true, mode: 'edit' })}
-                  className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  Edit Profile
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteLab}
-                  className="px-3 py-2 rounded-lg border border-rose-200 bg-[#FFF0F3] hover:bg-rose-100 text-xs font-semibold text-[#D91B42] flex items-center gap-1.5"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Delete
-                </button>
-              </>
+              <ActionMenu
+                label="Manage Lab"
+                icon={SlidersHorizontal}
+                variant="light"
+                align="right"
+                badge={
+                  activeLabNotices.length + privateNotes.filter((n) => !n.done).length
+                }
+                title="Manage Lab Notices, Safety, Private Notes & Profile"
+                items={[
+                  {
+                    label: 'Notices & Downtime',
+                    icon: Megaphone,
+                    badge: activeLabNotices.length,
+                    onClick: () => setNoticeModalOpen(true),
+                  },
+                  {
+                    label: 'Private Notes',
+                    icon: StickyNote,
+                    badge: privateNotes.filter((n) => !n.done).length,
+                    onClick: () => setNotesModalOpen(true),
+                  },
+                  {
+                    label: `Safety (${safetySummary.label})`,
+                    icon: ShieldCheck,
+                    onClick: () => setSafetyModalOpen(true),
+                  },
+                  { heading: 'Lab Settings' },
+                  {
+                    label: 'Edit Lab Profile',
+                    icon: Pencil,
+                    onClick: () => setProfileModal({ open: true, mode: 'edit' }),
+                  },
+                  {
+                    label: 'Delete Lab',
+                    icon: Trash2,
+                    danger: true,
+                    onClick: handleDeleteLab,
+                  },
+                ]}
+              />
             )}
           </div>
           </div>
@@ -2614,40 +2566,6 @@ export default function App() {
 
               {activeSection === 'pcs' && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      downloadFile(
-                        `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-configuration.csv`,
-                        'text/csv;charset=utf-8',
-                        buildAssetsExportCsv(assetsMap, totalPcs, labType)
-                      );
-                      showToast('Floor Map configuration downloaded for Excel.');
-                    }}
-                    className="px-3 py-2 rounded-lg bg-emerald-50 border border-[#1EA83C]/40 hover:bg-[#1EA83C] hover:text-white text-xs font-semibold text-[#1EA83C] flex items-center gap-1.5 transition-colors"
-                    title="Download all PC/Equipment configurations in Excel format"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
-                    Config (Excel)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const ok = downloadQrStickersPdf(
-                        selectedLab,
-                        totalPcs,
-                        labType,
-                        assetsMap,
-                        window.location.origin
-                      );
-                      if (ok) showToast(`Printable QR Stickers PDF downloaded for ${totalPcs} ${unitPlural}!`);
-                    }}
-                    className="px-3 py-2 rounded-lg bg-white border border-slate-300 hover:border-[#F84464] hover:text-[#F84464] text-xs font-semibold text-[#1F2533] flex items-center gap-1.5 transition-colors shadow-sm"
-                    title="Download printable A4 QR code sticker sheet for each PC / Bench"
-                  >
-                    <QrCode className="w-3.5 h-3.5 text-[#F84464]" />
-                    QR Stickers (PDF)
-                  </button>
                   {labType === 'computer' && (
                     <button
                       type="button"
@@ -2675,32 +2593,8 @@ export default function App() {
                       <span>My Reported Issues ({issueReports.length})</span>
                     </button>
                   )}
-                  {selectedLab && (
-              <button
-                type="button"
-                onClick={() => setSafetyModalOpen(true)}
-                className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors ${
-                  safetySummary.status === 'compliant'
-                    ? 'border-emerald-300 bg-emerald-50 text-[#1EA83C] hover:bg-emerald-100'
-                    : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                }`}
-                title="View or update Lab Safety & Compliance Readiness"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Safety: {safetySummary.label}</span>
-              </button>
-            )}
-            {canEdit && (
+                  {canEdit && (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => setAuditModalOpen(true)}
-                        className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
-                        title="Annual Physical Stock Verification (Audit Mode)"
-                      >
-                        <ClipboardCheck className="w-3.5 h-3.5" />
-                        <span>Stock Audit</span>
-                      </button>
                       <button
                         type="button"
                         onClick={() => setReportsModalOpen(true)}
@@ -2728,39 +2622,82 @@ export default function App() {
                       )}
                       <button
                         type="button"
-                        onClick={() => assetInputRef.current?.click()}
-                        className="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
-                        title="Upload Excel (.xlsx/.xls/.csv) with PC, IP_Address, OS, Asset_Code, CPU & TFT details"
+                        onClick={() => setAuditModalOpen(true)}
+                        className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
+                        title="Annual Physical Stock Verification (Audit Mode)"
                       >
-                        <Upload className="w-3.5 h-3.5" />
-                        Upload Assets (Excel)
+                        <ClipboardCheck className="w-3.5 h-3.5" />
+                        <span>Stock Audit</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          downloadFile(
-                            labType === 'ece'
-                              ? 'ece-bench-equipment-template.csv'
-                              : 'pc-assets-template.csv',
-                            'text/csv;charset=utf-8',
-                            buildAssetTemplateCsv(totalPcs, labType)
-                          );
-                          showToast('Sample Asset Excel/CSV template downloaded.');
-                        }}
-                        className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-1"
-                        title="Download sample Excel/CSV template"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        Template
-                      </button>
-                      <input
-                        ref={assetInputRef}
-                        type="file"
-                        accept=".xlsx,.xls,.csv"
-                        className="hidden"
-                        onChange={handleAssetExcelUpload}
-                      />
                     </>
+                  )}
+                  <ActionMenu
+                    label="Assets & QR"
+                    icon={QrCode}
+                    variant="light"
+                    align="right"
+                    title="Export/Import Floor Map Assets & Download QR Stickers"
+                    items={[
+                      {
+                        label: 'Config Export (Excel)',
+                        icon: FileSpreadsheet,
+                        onClick: () => {
+                          downloadFile(
+                            `${selectedLab.name.replace(/\s+/g, '-').toLowerCase()}-configuration.csv`,
+                            'text/csv;charset=utf-8',
+                            buildAssetsExportCsv(assetsMap, totalPcs, labType)
+                          );
+                          showToast('Floor Map configuration downloaded for Excel.');
+                        },
+                      },
+                      {
+                        label: 'QR Stickers (PDF)',
+                        icon: QrCode,
+                        onClick: () => {
+                          const ok = downloadQrStickersPdf(
+                            selectedLab,
+                            totalPcs,
+                            labType,
+                            assetsMap,
+                            window.location.origin
+                          );
+                          if (ok) showToast(`Printable QR Stickers PDF downloaded for ${totalPcs} ${unitPlural}!`);
+                        },
+                      },
+                      ...(canEdit
+                        ? [
+                            { heading: 'Bulk Asset Upload' },
+                            {
+                              label: 'Upload Assets (Excel)',
+                              icon: Upload,
+                              onClick: () => assetInputRef.current?.click(),
+                            },
+                            {
+                              label: 'Download Asset Template',
+                              icon: Download,
+                              onClick: () => {
+                                downloadFile(
+                                  labType === 'ece'
+                                    ? 'ece-bench-equipment-template.csv'
+                                    : 'pc-assets-template.csv',
+                                  'text/csv;charset=utf-8',
+                                  buildAssetTemplateCsv(totalPcs, labType)
+                                );
+                                showToast('Sample Asset Excel/CSV template downloaded.');
+                              },
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                  {canEdit && (
+                    <input
+                      ref={assetInputRef}
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      className="hidden"
+                      onChange={handleAssetExcelUpload}
+                    />
                   )}
                 </div>
               )}

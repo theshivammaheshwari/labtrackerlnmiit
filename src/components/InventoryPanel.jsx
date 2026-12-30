@@ -40,6 +40,7 @@ import {
   downloadIssueRegisterPdf,
   downloadDeadStockRegisterPdf,
 } from '../utils/pdfRegisters';
+import ActionMenu from './ActionMenu';
 
 export default function InventoryPanel({
   lab,
@@ -763,134 +764,122 @@ export default function InventoryPanel({
                     Issue Kit ({kitCart.length})
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => excelInputRef.current?.click()}
-                  className="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  Upload Excel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    downloadFile(
-                      'iot-inventory-template.csv',
-                      'text/csv;charset=utf-8',
-                      buildInventoryTemplateCsv()
-                    );
-                    onToast('IoT Inventory template downloaded.');
-                  }}
-                  className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-1"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Template
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const csv = buildInventoryStockCsv(inventory, issuedMap, exportFilter);
-                    if (!csv) {
-                      onToast('No components match the selected export period.');
-                      return;
-                    }
-                    downloadFile(
-                      `${(labName || 'lab').replace(/\s+/g, '-').toLowerCase()}-iot-stock.csv`,
-                      'text/csv;charset=utf-8',
-                      csv
-                    );
-                    onToast('Stock catalog downloaded for Excel.');
-                  }}
-                  className="px-2.5 py-2 rounded-lg bg-emerald-50 border border-[#1EA83C]/40 hover:bg-[#1EA83C] hover:text-white text-xs font-semibold text-[#1EA83C] flex items-center gap-1 transition-colors"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  Stock (Excel)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const csv = buildInventoryLoansCsv(loans, canEdit, exportFilter);
-                    if (!csv) {
-                      onToast('No issue/return records match the selected export period.');
-                      return;
-                    }
-                    downloadFile(
-                      `${(labName || 'lab').replace(/\s+/g, '-').toLowerCase()}-iot-register.csv`,
-                      'text/csv;charset=utf-8',
-                      csv
-                    );
-                    onToast('Issue/Return register downloaded for Excel.');
-                  }}
-                  className="px-2.5 py-2 rounded-lg bg-emerald-50 border border-[#1EA83C]/40 hover:bg-[#1EA83C] hover:text-white text-xs font-semibold text-[#1EA83C] flex items-center gap-1 transition-colors"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  Register (Excel)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'Consumable', exportFilter);
-                    if (!ok) onToast('No Consumable items match the selected period.');
-                    else onToast('Consumable Stock Register (PDF) downloaded!');
-                  }}
-                  className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
-                  title="Download Official Consumable Stock Register (PDF)"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#F84464]" />
-                  Consumable PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'Non-Consumable', exportFilter);
-                    if (!ok) onToast('No Non-Consumable items match the selected period.');
-                    else onToast('Non-Consumable Stock Register (PDF) downloaded!');
-                  }}
-                  className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
-                  title="Download Official Non-Consumable Stock & Fixed Asset Register (PDF)"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#F84464]" />
-                  Non-Consumable PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'all', exportFilter);
-                    if (!ok) onToast('No stock items match the selected period.');
-                    else onToast('Complete Combined Stock Register (PDF) downloaded!');
-                  }}
-                  className="px-2.5 py-2 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-xs font-semibold text-white flex items-center gap-1 transition-colors shadow-sm"
-                  title="Download Combined Stock Register (Fixed Assets + Non-Consumable + Consumable PDF)"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Combined Stock PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ok = downloadIssueRegisterPdf(lab || { name: labName }, loans, canEdit, exportFilter);
-                    if (!ok) onToast('No issue/return records match the selected period.');
-                    else onToast('Official Issue/Return Register (PDF) downloaded!');
-                  }}
-                  className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
-                  title="Download Official Issue / Return Register (PDF) with Index & Signatures"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#F84464]" />
-                  Issue PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ok = downloadDeadStockRegisterPdf(lab || { name: labName }, condemnedItems);
-                    if (!ok) onToast('No condemned / dead stock items yet.');
-                    else onToast('Dead Stock Write-Off Register (PDF) downloaded!');
-                  }}
-                  className="px-2.5 py-2 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1 transition-colors"
-                  title="Download Official Dead Stock / Condemned Write-Off Register (PDF)"
-                >
-                  <Download className="w-3.5 h-3.5 text-amber-400" />
-                  Dead Stock PDF
-                </button>
+                <ActionMenu
+                  label="Registers & PDFs"
+                  icon={Download}
+                  variant="dark"
+                  align="left"
+                  title="Download Excel & Official PDF Registers"
+                  items={[
+                    { heading: 'Excel Exports' },
+                    {
+                      label: 'Stock Catalog (Excel)',
+                      icon: FileSpreadsheet,
+                      onClick: () => {
+                        const csv = buildInventoryStockCsv(inventory, issuedMap, exportFilter);
+                        if (!csv) {
+                          onToast('No components match the selected export period.');
+                          return;
+                        }
+                        downloadFile(
+                          `${(labName || 'lab').replace(/\s+/g, '-').toLowerCase()}-iot-stock.csv`,
+                          'text/csv;charset=utf-8',
+                          csv
+                        );
+                        onToast('Stock catalog downloaded for Excel.');
+                      },
+                    },
+                    {
+                      label: 'Issue / Return Register (Excel)',
+                      icon: FileSpreadsheet,
+                      onClick: () => {
+                        const csv = buildInventoryLoansCsv(loans, canEdit, exportFilter);
+                        if (!csv) {
+                          onToast('No issue/return records match the selected export period.');
+                          return;
+                        }
+                        downloadFile(
+                          `${(labName || 'lab').replace(/\s+/g, '-').toLowerCase()}-iot-register.csv`,
+                          'text/csv;charset=utf-8',
+                          csv
+                        );
+                        onToast('Issue/Return register downloaded for Excel.');
+                      },
+                    },
+                    { heading: 'Official PDF Registers' },
+                    {
+                      label: 'Consumable Register (PDF)',
+                      icon: Download,
+                      onClick: () => {
+                        const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'Consumable', exportFilter);
+                        if (!ok) onToast('No Consumable items match the selected period.');
+                        else onToast('Consumable Stock Register (PDF) downloaded!');
+                      },
+                    },
+                    {
+                      label: 'Non-Consumable Register (PDF)',
+                      icon: Download,
+                      onClick: () => {
+                        const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'Non-Consumable', exportFilter);
+                        if (!ok) onToast('No Non-Consumable items match the selected period.');
+                        else onToast('Non-Consumable Stock Register (PDF) downloaded!');
+                      },
+                    },
+                    {
+                      label: 'Combined Stock Register (PDF)',
+                      icon: Download,
+                      onClick: () => {
+                        const ok = downloadStockRegisterPdf(lab || { name: labName }, inventory, issuedMap, 'all', exportFilter);
+                        if (!ok) onToast('No stock items match the selected period.');
+                        else onToast('Complete Combined Stock Register (PDF) downloaded!');
+                      },
+                    },
+                    {
+                      label: 'Issue / Return Register (PDF)',
+                      icon: Download,
+                      onClick: () => {
+                        const ok = downloadIssueRegisterPdf(lab || { name: labName }, loans, canEdit, exportFilter);
+                        if (!ok) onToast('No issue/return records match the selected period.');
+                        else onToast('Official Issue/Return Register (PDF) downloaded!');
+                      },
+                    },
+                    {
+                      label: 'Dead Stock Register (PDF)',
+                      icon: Download,
+                      onClick: () => {
+                        const ok = downloadDeadStockRegisterPdf(lab || { name: labName }, condemnedItems);
+                        if (!ok) onToast('No condemned / dead stock items yet.');
+                        else onToast('Dead Stock Write-Off Register (PDF) downloaded!');
+                      },
+                    },
+                  ]}
+                />
+                <ActionMenu
+                  label="Bulk Import"
+                  icon={Upload}
+                  variant="light"
+                  align="left"
+                  title="Upload Inventory Excel or Download Template"
+                  items={[
+                    {
+                      label: 'Upload Excel (.xlsx / .csv)',
+                      icon: Upload,
+                      onClick: () => excelInputRef.current?.click(),
+                    },
+                    {
+                      label: 'Download Sample Template',
+                      icon: Download,
+                      onClick: () => {
+                        downloadFile(
+                          'iot-inventory-template.csv',
+                          'text/csv;charset=utf-8',
+                          buildInventoryTemplateCsv()
+                        );
+                        onToast('Lab Inventory template downloaded.');
+                      },
+                    },
+                  ]}
+                />
                 <input
                   ref={excelInputRef}
                   type="file"
