@@ -3313,8 +3313,8 @@ export default function App() {
               )}
             </section>
 
-            {/* Unplaced PCs & Fixtures Tray */}
-            {((canEdit && arranging) || unplacedPcIds.length > 0) && (
+            {/* Unplaced PCs & Fixtures Tray (Lab Owner / Authorized Editor Only) */}
+            {canEdit && (arranging || unplacedPcIds.length > 0) && (
               <section
                 onDragOver={(e) => {
                   if (canEdit && arranging && draggedId !== null) e.preventDefault();
