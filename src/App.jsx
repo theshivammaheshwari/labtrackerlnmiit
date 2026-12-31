@@ -2587,22 +2587,7 @@ export default function App() {
                           {n.message && <p className="text-xs opacity-90">{n.message}</p>}
                         </div>
                       </div>
-                      {selectedLab && (
-              <button
-                type="button"
-                onClick={() => setSafetyModalOpen(true)}
-                className={`px-3 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors ${
-                  safetySummary.status === 'compliant'
-                    ? 'border-emerald-300 bg-emerald-50 text-[#1EA83C] hover:bg-emerald-100'
-                    : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                }`}
-                title="View or update Lab Safety & Compliance Readiness"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Safety: {safetySummary.label}</span>
-              </button>
-            )}
-            {canEdit && (
+                      {canEdit && (
                         <button
                           type="button"
                           onClick={() => setNoticeModalOpen(true)}
@@ -2616,7 +2601,6 @@ export default function App() {
                 })}
               </div>
             )}
-            {canEdit && <ExportFilterBar value={exportFilter} onChange={setExportFilter} />}
             {/* Section Switcher: Floor Map vs Lab Inventory + Asset Excel Controls */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -2830,6 +2814,7 @@ export default function App() {
                 user={user}
                 userProfile={userProfile}
                 exportFilter={exportFilter}
+                onExportFilterChange={setExportFilter}
                 canEdit={canEdit}
                 ownerName={selectedLab.ownerName || user?.displayName || ''}
                 ownerEmail={selectedLab.ownerEmail || user?.email || ''}

@@ -42,6 +42,7 @@ import {
   downloadDamageRecoverySlipPdf,
 } from '../utils/pdfRegisters';
 import ActionMenu from './ActionMenu';
+import ExportFilterBar from './ExportFilterBar';
 
 export default function InventoryPanel({
   lab,
@@ -54,6 +55,7 @@ export default function InventoryPanel({
   user = null,
   userProfile = null,
   exportFilter = null,
+  onExportFilterChange = null,
   canEdit,
   ownerName,
   ownerEmail,
@@ -665,6 +667,11 @@ export default function InventoryPanel({
           </div>
         ))}
       </div>
+
+      {/* Log & PDF Export Period Filter (Right before Registers & PDFs) */}
+      {canEdit && exportFilter && onExportFilterChange && (
+        <ExportFilterBar value={exportFilter} onChange={onExportFilterChange} />
+      )}
 
       {/* Controls Bar */}
       <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-3">
