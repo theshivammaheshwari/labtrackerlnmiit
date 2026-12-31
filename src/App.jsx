@@ -44,6 +44,7 @@ import {
   ShieldCheck,
   Activity,
   SlidersHorizontal,
+  Bell,
 } from 'lucide-react';
 import {
   auth,
@@ -102,6 +103,7 @@ import BtpKitsModal from './components/BtpKitsModal';
 import LabSafetyModal, { getSafetySummary } from './components/LabSafetyModal';
 import UtilizationHeatmapModal from './components/UtilizationHeatmapModal';
 import ActionMenu from './components/ActionMenu';
+import ActionCenterModal, { computeLabActionAlerts } from './components/ActionCenterModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -235,6 +237,7 @@ export default function App() {
   const [btpKitsModalOpen, setBtpKitsModalOpen] = useState(false);
   const [safetyModalOpen, setSafetyModalOpen] = useState(false);
   const [heatmapModalOpen, setHeatmapModalOpen] = useState(false);
+  const [actionCenterOpen, setActionCenterOpen] = useState(false);
   const [facultyRequests, setFacultyRequests] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
@@ -750,6 +753,33 @@ export default function App() {
   const safetySummary = useMemo(
     () => getSafetySummary(selectedLab?.safetyCompliance, todayStr),
     [selectedLab?.safetyCompliance, todayStr]
+  );
+  const actionAlerts = useMemo(
+    () =>
+      computeLabActionAlerts({
+        lab: selectedLab,
+        totalPcs,
+        labType,
+        assetsMap,
+        inventory: inventoryList,
+        loans: inventoryLoans,
+        requests: labRequests,
+        issueReports,
+        bookings: labBookings,
+        todayStr,
+      }),
+    [
+      selectedLab,
+      totalPcs,
+      labType,
+      assetsMap,
+      inventoryList,
+      inventoryLoans,
+      labRequests,
+      issueReports,
+      labBookings,
+      todayStr,
+    ]
   );
 
   // Listen to Component Requests for the selected lab (all for owner, own requests for student/faculty)
@@ -1874,6 +1904,22 @@ export default function App() {
               <span>{cloudState.text}</span>
             </div>
 
+            {canEdit && selectedLab && (
+              <button
+                type="button"
+                onClick={() => setActionCenterOpen(true)}
+                className="relative px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors"
+                title="Lab Action Center (Low Stock, Overdue Returns, AMC/Calibration & Pending Approvals)"
+              >
+                <Bell className="w-3.5 h-3.5 text-amber-300" />
+                <span className="hidden sm:inline">Alerts</span>
+                {actionAlerts.totalCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#F84464] text-white text-[10px] font-mono leading-none">
+                    {actionAlerts.totalCount}
+                  </span>
+                )}
+              </button>
+            )}
             {selectedLab && (
               <>
                 <ActionMenu
@@ -3885,6 +3931,25 @@ export default function App() {
         user={user}
         onClose={() => setHeatmapModalOpen(false)}
       />
+
+      {canEdit && selectedLab && (
+        <ActionCenterModal
+          open={actionCenterOpen}
+          labName={selectedLab.name}
+          ownerEmail={selectedLab.ownerEmail || user?.email || ''}
+          alerts={actionAlerts}
+          onClose={() => setActionCenterOpen(false)}
+          onJumpInventory={() => setActiveSection('inventory')}
+          onJumpBtpKits={() => setBtpKitsModalOpen(true)}
+          onJumpRequests={() => setActiveSection('inventory')}
+          onJumpBookings={() => setBookingModalOpen(true)}
+          onJumpIssues={() => setReportsModalOpen(true)}
+          onSelectStation={(pcId) => {
+            setActiveSection('pcs');
+            setEditingPcId(pcId);
+          }}
+        />
+      )}
 
       <AllLabsOverviewModal
         open={allLabsOpen}
