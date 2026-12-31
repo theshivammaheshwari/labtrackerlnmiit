@@ -45,6 +45,9 @@ import {
   Activity,
   SlidersHorizontal,
   Bell,
+  Radio,
+  ScanSearch,
+  PackageSearch,
 } from 'lucide-react';
 import {
   auth,
@@ -105,6 +108,9 @@ import UtilizationHeatmapModal from './components/UtilizationHeatmapModal';
 import ActionMenu from './components/ActionMenu';
 import ActionCenterModal, { computeLabActionAlerts } from './components/ActionCenterModal';
 import KioskDisplayModal from './components/KioskDisplayModal';
+import FreeLabsNowModal from './components/FreeLabsNowModal';
+import DataAuditScannerModal from './components/DataAuditScannerModal';
+import LostFoundModal from './components/LostFoundModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -240,6 +246,10 @@ export default function App() {
   const [heatmapModalOpen, setHeatmapModalOpen] = useState(false);
   const [actionCenterOpen, setActionCenterOpen] = useState(false);
   const [kioskOpen, setKioskOpen] = useState(false);
+  const [freeLabsNowOpen, setFreeLabsNowOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [lostFoundOpen, setLostFoundOpen] = useState(false);
+  const [lostFoundItems, setLostFoundItems] = useState([]);
   const [facultyRequests, setFacultyRequests] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
@@ -350,9 +360,10 @@ export default function App() {
   useEffect(() => {
     if (!user?.uid) {
       setItSupportList([]);
+      setLostFoundItems([]);
       return;
     }
-    const unsub = onSnapshot(
+    const unsubIt = onSnapshot(
       doc(db, 'config', 'itSupport'),
       (snap) => {
         const list =
@@ -369,7 +380,18 @@ export default function App() {
       },
       (err) => console.error('IT Support listener error:', err)
     );
-    return () => unsub();
+    const unsubLf = onSnapshot(
+      doc(db, 'config', 'lostAndFound'),
+      (snap) => {
+        const list = snap.exists() && Array.isArray(snap.data()?.items) ? snap.data().items : [];
+        setLostFoundItems(list);
+      },
+      (err) => console.error('Lost & Found listener error:', err)
+    );
+    return () => {
+      unsubIt();
+      unsubLf();
+    };
   }, [user?.uid]);
 
   useEffect(() => {
@@ -451,9 +473,10 @@ export default function App() {
   useEffect(() => {
     if (!user?.uid) {
       setItSupportList([]);
+      setLostFoundItems([]);
       return;
     }
-    const unsub = onSnapshot(
+    const unsubIt = onSnapshot(
       doc(db, 'config', 'itSupport'),
       (snap) => {
         const list =
@@ -470,7 +493,18 @@ export default function App() {
       },
       (err) => console.error('IT Support listener error:', err)
     );
-    return () => unsub();
+    const unsubLf = onSnapshot(
+      doc(db, 'config', 'lostAndFound'),
+      (snap) => {
+        const list = snap.exists() && Array.isArray(snap.data()?.items) ? snap.data().items : [];
+        setLostFoundItems(list);
+      },
+      (err) => console.error('Lost & Found listener error:', err)
+    );
+    return () => {
+      unsubIt();
+      unsubLf();
+    };
   }, [user?.uid]);
 
   useEffect(() => {
@@ -569,9 +603,10 @@ export default function App() {
   useEffect(() => {
     if (!user?.uid) {
       setItSupportList([]);
+      setLostFoundItems([]);
       return;
     }
-    const unsub = onSnapshot(
+    const unsubIt = onSnapshot(
       doc(db, 'config', 'itSupport'),
       (snap) => {
         const list =
@@ -588,7 +623,18 @@ export default function App() {
       },
       (err) => console.error('IT Support listener error:', err)
     );
-    return () => unsub();
+    const unsubLf = onSnapshot(
+      doc(db, 'config', 'lostAndFound'),
+      (snap) => {
+        const list = snap.exists() && Array.isArray(snap.data()?.items) ? snap.data().items : [];
+        setLostFoundItems(list);
+      },
+      (err) => console.error('Lost & Found listener error:', err)
+    );
+    return () => {
+      unsubIt();
+      unsubLf();
+    };
   }, [user?.uid]);
 
   useEffect(() => {
@@ -2342,6 +2388,11 @@ export default function App() {
                   items={[
                     { heading: 'Institute Dashboards' },
                     {
+                      label: 'Free Labs Right Now',
+                      icon: Radio,
+                      onClick: () => setFreeLabsNowOpen(true),
+                    },
+                    {
                       label: `All Labs Overview (${labs.length})`,
                       icon: BarChart3,
                       onClick: () => setAllLabsOpen(true),
@@ -2356,7 +2407,7 @@ export default function App() {
                       icon: Tv,
                       onClick: () => setKioskOpen(true),
                     },
-                    { heading: 'Booking & Clearance' },
+                    { heading: 'Booking, Audit & Campus' },
                     {
                       label: 'Multi-Lab PC Booking',
                       icon: Layers,
@@ -2366,6 +2417,17 @@ export default function App() {
                       label: 'No-Dues Verification',
                       icon: FileCheck2,
                       onClick: () => setNoDuesOpen(true),
+                    },
+                    {
+                      label: 'Duplicate / Anomaly Scanner',
+                      icon: ScanSearch,
+                      onClick: () => setScannerOpen(true),
+                    },
+                    {
+                      label: 'Campus Lost & Found',
+                      icon: PackageSearch,
+                      badge: lostFoundItems.filter((i) => !i.claimed).length,
+                      onClick: () => setLostFoundOpen(true),
                     },
                     ...(isItSupport || isAdmin
                       ? [
@@ -3981,6 +4043,47 @@ export default function App() {
           onClose={() => setKioskOpen(false)}
         />
       )}
+
+      <FreeLabsNowModal
+        open={freeLabsNowOpen}
+        labs={labs}
+        user={user}
+        onSelectLab={(id) => setSelectedLabId(id)}
+        onClose={() => setFreeLabsNowOpen(false)}
+      />
+
+      <DataAuditScannerModal
+        open={scannerOpen}
+        labs={labs}
+        onSelectStation={(labId, pcId) => {
+          setSelectedLabId(labId);
+          setActiveSection('pcs');
+          if (pcId) setEditingPcId(pcId);
+        }}
+        onClose={() => setScannerOpen(false)}
+      />
+
+      <LostFoundModal
+        open={lostFoundOpen}
+        labs={labs}
+        items={lostFoundItems}
+        user={user}
+        userProfile={userProfile}
+        isAdmin={isAdmin}
+        onSaveItems={async (nextItems) => {
+          try {
+            await setDoc(doc(db, 'config', 'lostAndFound'), {
+              items: nextItems,
+              updatedAt: new Date().toISOString(),
+            });
+          } catch (err) {
+            console.error('Lost & Found save error:', err);
+            showToast('Could not save Lost & Found item.');
+          }
+        }}
+        onClose={() => setLostFoundOpen(false)}
+        onToast={showToast}
+      />
 
       <AllLabsOverviewModal
         open={allLabsOpen}

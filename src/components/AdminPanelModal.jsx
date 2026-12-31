@@ -105,6 +105,12 @@ export default function AdminPanelModal({
   const [ttStartTime, setTtStartTime] = useState('14:00');
   const [ttEndTime, setTtEndTime] = useState('16:00');
 
+  // Admin Class-Reschedule / Lab Swap Finder state
+  const [swapDay, setSwapDay] = useState('Mon');
+  const [swapStart, setSwapStart] = useState('14:00');
+  const [swapEnd, setSwapEnd] = useState('16:00');
+  const [swapMinPcs, setSwapMinPcs] = useState(0);
+
   useEffect(() => {
     if (labs.length > 0 && !labs.some((l) => l.id === targetLabId)) {
       setTargetLabId(labs[0].id);
@@ -826,6 +832,88 @@ export default function AdminPanelModal({
                           Save Timetable
                         </button>
                       </div>
+                    </div>
+
+                    {/* Class Reschedule & Free Lab Swap Finder */}
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-2.5">
+                      <div className="text-xs font-bold text-[#1F2533]">
+                        Class Reschedule &amp; Free Lab Finder (Check All Labs for a Slot)
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <select
+                          value={swapDay}
+                          onChange={(e) => setSwapDay(e.target.value)}
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                        >
+                          {WEEK_DAYS.map((d) => (
+                            <option key={d} value={d}>
+                              {d}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="time"
+                          value={swapStart}
+                          onChange={(e) => setSwapStart(e.target.value)}
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
+                        />
+                        <input
+                          type="time"
+                          value={swapEnd}
+                          onChange={(e) => setSwapEnd(e.target.value)}
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="Min Healthy PCs"
+                          value={swapMinPcs}
+                          onChange={(e) => setSwapMinPcs(Number(e.target.value) || 0)}
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono"
+                          title="Minimum healthy stations required"
+                        />
+                      </div>
+                      {swapStart && swapEnd && swapStart < swapEnd && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {labs.map((l) => {
+                            const entries = getLabTimetableEntries(l);
+                            const busy = entries.some(
+                              (ex) =>
+                                ex.day === swapDay &&
+                                timesOverlap(swapStart, swapEnd, ex.startTime, ex.endTime)
+                            );
+                            const total = l.totalPcs || 90;
+                            let healthy = 0;
+                            for (let id = 1; id <= total; id++) {
+                              if ((l.records?.[id]?.status || 'ok') === 'ok') healthy++;
+                            }
+                            const okCap = healthy >= swapMinPcs;
+                            const free = !busy && okCap;
+                            return (
+                              <button
+                                key={l.id}
+                                type="button"
+                                disabled={!free}
+                                onClick={() => setTargetLabId(l.id)}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                                  free
+                                    ? 'bg-white border-[#1EA83C]/50 text-[#1EA83C] hover:bg-emerald-100'
+                                    : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                                }`}
+                                title={
+                                  busy
+                                    ? 'Busy in Timetable'
+                                    : !okCap
+                                    ? `Only ${healthy} healthy`
+                                    : `Free (${healthy} healthy) — click to select`
+                                }
+                              >
+                                {l.name} ({healthy} OK){free ? ' ✓' : ''}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     {/* Quick Flexible Course Session Builder */}
