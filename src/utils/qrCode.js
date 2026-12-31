@@ -298,23 +298,23 @@ function applyMask(modules, isFunc, mask) {
       }
     }
   }
-  // Write format bits
+  // Write format bits (ISO/IEC 18004: bit 14 MSB -> bit 0 LSB)
   const fmt = getFormatBits(mask);
   for (let i = 0; i < 6; i++) {
     const bit = ((fmt >>> i) & 1) === 1;
-    modules[8][i] = bit;
-    modules[size - 1 - i][8] = bit;
+    modules[i][8] = bit;
+    modules[8][size - 1 - i] = bit;
   }
-  modules[8][7] = ((fmt >>> 6) & 1) === 1;
-  modules[size - 7][8] = ((fmt >>> 6) & 1) === 1;
+  modules[7][8] = ((fmt >>> 6) & 1) === 1;
+  modules[8][size - 7] = ((fmt >>> 6) & 1) === 1;
   modules[8][8] = ((fmt >>> 7) & 1) === 1;
   modules[8][size - 8] = ((fmt >>> 7) & 1) === 1;
-  modules[7][8] = ((fmt >>> 8) & 1) === 1;
-  modules[8][size - 7] = ((fmt >>> 8) & 1) === 1;
+  modules[8][7] = ((fmt >>> 8) & 1) === 1;
+  modules[size - 7][8] = ((fmt >>> 8) & 1) === 1;
   for (let i = 9; i < 15; i++) {
     const bit = ((fmt >>> i) & 1) === 1;
-    modules[14 - i][8] = bit;
-    modules[8][size - 15 + i] = bit;
+    modules[8][14 - i] = bit;
+    modules[size - 15 + i][8] = bit;
   }
 }
 
@@ -382,17 +382,17 @@ export function generateQrMatrix(text) {
 export function drawQrToPdf(doc, text, x, y, sizeMm) {
   const matrix = generateQrMatrix(text);
   const n = matrix.length;
-  const quiet = 1.2;
+  // Standard 4-module quiet zone around the QR code for reliable scanning
+  const mod = sizeMm / (n + 8);
+  const quiet = mod * 4;
   doc.setFillColor(255, 255, 255);
   doc.rect(x, y, sizeMm, sizeMm, 'F');
 
-  const innerSize = sizeMm - quiet * 2;
-  const mod = innerSize / n;
-  doc.setFillColor(17, 24, 39);
+  doc.setFillColor(0, 0, 0);
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
       if (matrix[r][c]) {
-        doc.rect(x + quiet + c * mod, y + quiet + r * mod, mod + 0.04, mod + 0.04, 'F');
+        doc.rect(x + quiet + c * mod, y + quiet + r * mod, mod + 0.03, mod + 0.03, 'F');
       }
     }
   }
