@@ -66,8 +66,10 @@ export default function ActionMenu({
       {open && (
         <div
           className={`absolute ${
-            align === 'left' ? 'left-0' : 'right-0'
-          } mt-1.5 w-60 rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-40`}
+            align === 'left'
+              ? 'left-0 sm:left-0'
+              : 'left-1/2 -translate-x-1/2 sm:translate-x-0 sm:left-auto sm:right-0'
+          } mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white shadow-xl py-1.5 z-40`}
         >
           {visibleItems.map((it, idx) => {
             if (it.heading) {

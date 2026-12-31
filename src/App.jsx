@@ -1911,7 +1911,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F5FA]">
       {/* BookMyShow-style Top Navbar with Top-Right Google Sign-In */}
-      <header className="sticky top-0 z-30 bg-[#333545] text-white shadow-md">
+      <header className="md:sticky md:top-0 z-30 bg-[#333545] text-white shadow-md">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="bg-white rounded-lg px-2 py-1 shadow-sm border border-white/80 flex items-center justify-center shrink-0">
@@ -3225,7 +3225,7 @@ export default function App() {
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <span className="font-mono font-bold text-sm text-[#1F2533]">
-                                {pcName(id)}
+                                {stationName(id, labType)}
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${style.badge}`}
@@ -3233,6 +3233,32 @@ export default function App() {
                                 {STATUS_LABELS[state]}
                               </span>
                             </div>
+                            {labType === 'ece' && (
+                              <div className="mt-1.5 flex flex-wrap gap-1">
+                                {ECE_BENCH_EQUIPMENT.filter((eq) => {
+                                  const bItems = assetsMap[id]?.benchItems || defaultBenchEquipment();
+                                  const slot = bItems[eq.code] || { qty: eq.defaultQty };
+                                  return (Number(slot.qty) || 0) > 0;
+                                }).map((eq) => {
+                                  const bItems = assetsMap[id]?.benchItems || defaultBenchEquipment();
+                                  const slot = bItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
+                                  const isFaulty = slot.status === 'faulty';
+                                  return (
+                                    <span
+                                      key={eq.code}
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+                                        isFaulty
+                                          ? 'bg-[#FFF0F3] text-[#D91B42] border-[#F84464]/40'
+                                          : 'bg-emerald-50 text-[#1EA83C] border-[#1EA83C]/30'
+                                      }`}
+                                    >
+                                      {eq.code}
+                                      {slot.qty > 1 ? `×${slot.qty}` : ''}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
                             {entry?.issues?.length > 0 && (
                               <p className="mt-1 text-xs font-medium text-[#D91B42] truncate">
                                 {entry.issues.join(' · ')}
@@ -3398,7 +3424,7 @@ export default function App() {
                                       return (Number(slot.qty) || 0) > 0;
                                     });
                                     return (
-                                      <div className="mt-1 w-full grid grid-cols-4 gap-0.5 px-0.5">
+                                      <div className="mt-1 w-full hidden sm:grid grid-cols-4 gap-0.5 px-0.5">
                                         {activeEqs.map((eq) => {
                                           const slot = bItems[eq.code] || { qty: eq.defaultQty, status: 'ok' };
                                           const qty = Number(slot.qty) || 0;
