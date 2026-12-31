@@ -831,3 +831,93 @@ export function downloadNoDuesPdf(studentInfo = {}, labResults = []) {
   );
   return true;
 }
+
+export function downloadDamageRecoverySlipPdf(lab, damageInfo = {}) {
+  if (!damageInfo?.itemName) return false;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  let y = addOfficialHeader(doc, 'Student Lab Damage Recovery / Fine Slip', lab);
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const amount = Number(damageInfo.recoveryAmount) || 0;
+
+  doc.setDrawColor(248, 68, 100);
+  doc.setFillColor(255, 240, 243);
+  doc.rect(14, y, pageWidth - 28, 16, 'FD');
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(217, 27, 66);
+  doc.text('DAMAGE / LOSS RECOVERY NOTICE', 18, y + 6.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.2);
+  doc.setTextColor(31, 37, 51);
+  doc.text(
+    `Slip Ref: DMG-${Date.now().toString().slice(-6)}   |   Date: ${
+      damageInfo.date || new Date().toLocaleDateString('en-IN')
+    }   |   Category: ${damageInfo.kind || 'Component Loan'}`,
+    18,
+    y + 12.5
+  );
+
+  y += 22;
+
+  autoTable(doc, {
+    startY: y,
+    head: [['Field', 'Details']],
+    body: [
+      ['Student / Borrower Name', damageInfo.borrowerName || '—'],
+      ['Roll No / ID', String(damageInfo.rollNo || '—').toUpperCase()],
+      ['Damaged / Lost Item(s)', damageInfo.itemName || '—'],
+      ['Quantity', String(damageInfo.qty || 1)],
+      ['Damage Remarks / Condition', damageInfo.reason || 'Damaged during lab / project usage'],
+      ['Recovery / Fine Amount', `Rs. ${amount.toFixed(2)}`],
+    ],
+    theme: 'grid',
+    styles: { fontSize: 9, cellPadding: 3, textColor: [31, 37, 51] },
+    headStyles: { fillColor: [51, 53, 69], textColor: [255, 255, 255], fontStyle: 'bold' },
+    columnStyles: {
+      0: { fontStyle: 'bold', cellWidth: 58, fillColor: [248, 250, 252] },
+    },
+    margin: { left: 14, right: 14, bottom: 35 },
+  });
+
+  const finalY = (doc.lastAutoTable?.finalY || y + 60) + 12;
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    'Note: Student No-Dues clearance for this lab will be granted only after settlement/replacement of the above recovery amount.',
+    14,
+    finalY,
+    { maxWidth: pageWidth - 28 }
+  );
+
+  const sigY = finalY + 24;
+  doc.setDrawColor(148, 163, 184);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(51, 53, 69);
+
+  doc.line(16, sigY, 64, sigY);
+  doc.text('Student Signature', 40, sigY + 5, { align: 'center' });
+
+  doc.line(pageWidth / 2 - 26, sigY, pageWidth / 2 + 26, sigY);
+  doc.text(`Lab In-Charge (${lab?.ownerName || 'Staff'})`, pageWidth / 2, sigY + 5, {
+    align: 'center',
+  });
+
+  doc.line(pageWidth - 68, sigY, pageWidth - 16, sigY);
+  doc.text('HOD / Accounts Office', pageWidth - 42, sigY + 5, { align: 'center' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    'LNMIIT Central Lab Portal · Official Student Damage Recovery Slip',
+    pageWidth / 2,
+    doc.internal.pageSize.getHeight() - 8,
+    { align: 'center' }
+  );
+
+  const safeRoll = String(damageInfo.rollNo || 'student').replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase();
+  doc.save(`${safeRoll}-damage-recovery-slip.pdf`);
+  return true;
+}

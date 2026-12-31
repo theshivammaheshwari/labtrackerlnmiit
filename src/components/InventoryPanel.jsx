@@ -39,6 +39,7 @@ import {
   downloadStockRegisterPdf,
   downloadIssueRegisterPdf,
   downloadDeadStockRegisterPdf,
+  downloadDamageRecoverySlipPdf,
 } from '../utils/pdfRegisters';
 import ActionMenu from './ActionMenu';
 
@@ -1642,6 +1643,50 @@ export default function InventoryPanel({
                                 <AlertTriangle className="w-3 h-3" />
                                 Damaged
                               </button>
+                            </div>
+                          ) : loan.status === 'damaged' ? (
+                            <div className="flex flex-col items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const invItem = inventory.find((it) => it.id === loan.itemId);
+                                  const defaultAmt = invItem
+                                    ? computeItemPricing(invItem).unitPrice * (Number(loan.qty) || 1)
+                                    : 0;
+                                  const amtStr = window.prompt(
+                                    `Enter Damage Recovery / Fine Amount (Rs.) for ${loan.borrowerName} (${loan.rollNo || 'Student'}):`,
+                                    defaultAmt > 0 ? String(Math.round(defaultAmt)) : '0'
+                                  );
+                                  if (amtStr === null) return;
+                                  const reasonStr = window.prompt(
+                                    'Damage remarks / condition:',
+                                    loan.purpose || 'Damaged during lab usage'
+                                  );
+                                  downloadDamageRecoverySlipPdf(lab || { name: labName, ownerName }, {
+                                    borrowerName: loan.borrowerName,
+                                    rollNo: loan.rollNo,
+                                    itemName: loan.itemName,
+                                    qty: loan.qty,
+                                    recoveryAmount: Number(amtStr) || 0,
+                                    reason: reasonStr || 'Damaged during lab usage',
+                                    date: loan.returnedAt
+                                      ? new Date(loan.returnedAt).toLocaleDateString('en-IN')
+                                      : new Date().toLocaleDateString('en-IN'),
+                                    kind: 'Component Loan',
+                                  });
+                                  onToast?.('Damage Recovery Slip (PDF) downloaded!');
+                                }}
+                                className="px-2.5 py-1 rounded bg-[#F84464] hover:bg-[#E03554] text-[10px] font-bold text-white flex items-center gap-1 shadow-sm whitespace-nowrap"
+                                title="Download Official Student Damage Recovery / Fine Slip (PDF)"
+                              >
+                                <Download className="w-3 h-3" />
+                                Recovery Slip (PDF)
+                              </button>
+                              <span className="text-[10px] text-slate-400">
+                                {loan.returnedAt
+                                  ? new Date(loan.returnedAt).toLocaleDateString()
+                                  : 'Damaged'}
+                              </span>
                             </div>
                           ) : (
                             <span className="block text-center text-[11px] text-slate-400">

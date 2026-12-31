@@ -9,7 +9,9 @@ import {
   Search,
   Users,
   Calendar,
+  Download,
 } from 'lucide-react';
+import { downloadDamageRecoverySlipPdf } from '../utils/pdfRegisters';
 
 export default function BtpKitsModal({
   open,
@@ -563,6 +565,35 @@ export default function BtpKitsModal({
 
                     {canEdit && (
                       <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                        {k.status === 'damaged' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const amtStr = window.prompt(
+                                `Enter Damage Recovery / Fine Amount (Rs.) for BTP Kit "${k.projectTitle}":`,
+                                '0'
+                              );
+                              if (amtStr === null) return;
+                              downloadDamageRecoverySlipPdf(lab, {
+                                borrowerName: (k.students || []).map((s) => s.name || s.rollNo).join(', '),
+                                rollNo: (k.students || []).map((s) => s.rollNo).join(', '),
+                                itemName: `${k.projectTitle} (${k.componentsSummary})`,
+                                qty: 1,
+                                recoveryAmount: Number(amtStr) || 0,
+                                reason: k.remarks || 'BTP Hardware Kit damaged / incomplete return',
+                                date: k.returnedAt
+                                  ? new Date(k.returnedAt).toLocaleDateString('en-IN')
+                                  : new Date().toLocaleDateString('en-IN'),
+                                kind: 'BTP Project Kit',
+                              });
+                              onToast?.('Damage Recovery Slip (PDF) downloaded!');
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-white text-xs font-bold flex items-center gap-1 shadow-sm"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            Recovery Slip (PDF)
+                          </button>
+                        )}
                         {k.status === 'issued' && (
                           <>
                             <button

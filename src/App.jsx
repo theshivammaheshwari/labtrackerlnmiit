@@ -104,6 +104,7 @@ import LabSafetyModal, { getSafetySummary } from './components/LabSafetyModal';
 import UtilizationHeatmapModal from './components/UtilizationHeatmapModal';
 import ActionMenu from './components/ActionMenu';
 import ActionCenterModal, { computeLabActionAlerts } from './components/ActionCenterModal';
+import KioskDisplayModal from './components/KioskDisplayModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -238,6 +239,7 @@ export default function App() {
   const [safetyModalOpen, setSafetyModalOpen] = useState(false);
   const [heatmapModalOpen, setHeatmapModalOpen] = useState(false);
   const [actionCenterOpen, setActionCenterOpen] = useState(false);
+  const [kioskOpen, setKioskOpen] = useState(false);
   const [facultyRequests, setFacultyRequests] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
@@ -2349,6 +2351,11 @@ export default function App() {
                       icon: Activity,
                       onClick: () => setHeatmapModalOpen(true),
                     },
+                    {
+                      label: 'TV / Kiosk Display Mode',
+                      icon: Tv,
+                      onClick: () => setKioskOpen(true),
+                    },
                     { heading: 'Booking & Clearance' },
                     {
                       label: 'Multi-Lab PC Booking',
@@ -3061,30 +3068,41 @@ export default function App() {
                 </div>
 
                 {!arranging && (
-                  <div className="flex items-center gap-1 p-1 rounded-lg bg-[#F5F5FA] border border-slate-200">
+                  <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 p-1 rounded-lg bg-[#F5F5FA] border border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('map')}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition-all ${
+                          viewMode === 'map'
+                            ? 'bg-white text-[#F84464] shadow-sm'
+                            : 'text-slate-600 hover:text-[#1F2533]'
+                        }`}
+                      >
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                        Seat Map
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode('list')}
+                        className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition-all ${
+                          viewMode === 'list'
+                            ? 'bg-white text-[#F84464] shadow-sm'
+                            : 'text-slate-600 hover:text-[#1F2533]'
+                        }`}
+                      >
+                        <List className="w-3.5 h-3.5" />
+                        Mobile List
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => setViewMode('map')}
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition-all ${
-                        viewMode === 'map'
-                          ? 'bg-white text-[#F84464] shadow-sm'
-                          : 'text-slate-600 hover:text-[#1F2533]'
-                      }`}
+                      onClick={() => setKioskOpen(true)}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#333545] hover:bg-[#1F2533] text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm"
+                      title="Open Full-Screen TV / Projector Live Status Board"
                     >
-                      <LayoutGrid className="w-3.5 h-3.5" />
-                      Seat Map
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode('list')}
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition-all ${
-                        viewMode === 'list'
-                          ? 'bg-white text-[#F84464] shadow-sm'
-                          : 'text-slate-600 hover:text-[#1F2533]'
-                      }`}
-                    >
-                      <List className="w-3.5 h-3.5" />
-                      Mobile List
+                      <Tv className="w-3.5 h-3.5 text-[#F84464]" />
+                      <span className="hidden sm:inline">TV Mode</span>
                     </button>
                   </div>
                 )}
@@ -3948,6 +3966,19 @@ export default function App() {
             setActiveSection('pcs');
             setEditingPcId(pcId);
           }}
+        />
+      )}
+
+      {selectedLab && (
+        <KioskDisplayModal
+          open={kioskOpen}
+          lab={selectedLab}
+          records={records}
+          layout={layout}
+          bookings={labBookings}
+          safetySummary={safetySummary}
+          activeNotices={activeLabNotices}
+          onClose={() => setKioskOpen(false)}
         />
       )}
 
