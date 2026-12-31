@@ -42,7 +42,7 @@ export function computeLabActionAlerts({
     };
   }
 
-  // 1. Low Stock Alerts (avail <= 5)
+  // 1. Low Stock Alerts (avail <= 1)
   const issuedMap = {};
   for (const ln of loans) {
     if (ln.status === 'issued') {
@@ -63,7 +63,7 @@ export function computeLabActionAlerts({
     const total = Number(item.totalQty) || 0;
     const damaged = Number(item.damagedQty) || 0;
     const avail = Math.max(0, total - damaged - (issuedMap[item.id] || 0));
-    if (avail <= 5) {
+    if (avail <= 1) {
       lowStock.push({
         id: item.id,
         name: item.name,
@@ -435,7 +435,7 @@ export default function ActionCenterModal({
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                       <Package className="w-4 h-4 text-amber-600" />
-                      Low Stock Items (Available &le; 5) ({lowStock.length})
+                      Low Stock Items (Available &le; 1) ({lowStock.length})
                     </h3>
                     <button
                       type="button"
