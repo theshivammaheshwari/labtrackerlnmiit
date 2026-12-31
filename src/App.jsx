@@ -3311,6 +3311,50 @@ export default function App() {
               </div>
                 </>
               )}
+
+              {/* Floor Map Legend & Full Forms */}
+              <div className="mt-5 pt-4 border-t border-slate-200 space-y-2.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold uppercase tracking-wider text-slate-400 mr-1">
+                    Map Legend:
+                  </span>
+                  {[
+                    { code: 'PC', name: 'Computer / PC' },
+                    { code: 'PRJ', name: 'Projector' },
+                    { code: 'SCN', name: 'Projector Screen' },
+                    { code: 'BRD', name: 'Whiteboard' },
+                    { code: 'ALM', name: 'Almirah / Cabinet' },
+                    { code: 'GT', name: 'Entry Gate' },
+                  ].map((item) => (
+                    <span
+                      key={item.code}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F5F5FA] border border-slate-200 text-slate-700"
+                    >
+                      <strong className="font-mono text-[#333545]">{item.code}</strong>
+                      <span className="text-slate-400">=</span>
+                      <span>{item.name}</span>
+                    </span>
+                  ))}
+                </div>
+
+                {labType === 'ece' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold uppercase tracking-wider text-slate-400 mr-1">
+                      ECE Bench Instruments:
+                    </span>
+                    {ECE_BENCH_EQUIPMENT.map((eq) => (
+                      <span
+                        key={eq.code}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50/70 border border-[#1EA83C]/30 text-[#1F2533]"
+                      >
+                        <strong className="font-mono text-[#1EA83C]">{eq.code}</strong>
+                        <span className="text-slate-400">=</span>
+                        <span>{eq.name}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </section>
 
             {/* Unplaced PCs & Fixtures Tray (Lab Owner / Authorized Editor Only) */}
