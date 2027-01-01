@@ -766,6 +766,9 @@ export default function InventoryPanel({
       let updatedCount = 0;
       let addedCount = 0;
 
+      let mergedBatchCount = 0;
+      const now = new Date().toISOString();
+
       for (const incoming of items) {
         const keyName = incoming.name.trim().toLowerCase();
         const keyType = incoming.itemType || 'Non-Consumable';
@@ -775,16 +778,93 @@ export default function InventoryPanel({
             (ex.itemType || 'Non-Consumable') === keyType
         );
         if (idx >= 0) {
-          nextInventory[idx] = { ...incoming, id: nextInventory[idx].id };
-          updatedCount++;
+          const ex = nextInventory[idx];
+          const isNewPurchase =
+            (incoming.purchaseDate && incoming.purchaseDate !== (ex.purchaseDate || '')) ||
+            (incoming.billNo && incoming.billNo !== (ex.billNo || ''));
+
+          if (isNewPurchase && (Number(incoming.totalQty) || 0) > 0) {
+            const prevBatches =
+              Array.isArray(ex.purchaseHistory) && ex.purchaseHistory.length > 0
+                ? ex.purchaseHistory
+                : [
+                    {
+                      id: `bat_init_${ex.id}`,
+                      purchaseDate: ex.purchaseDate || '',
+                      billNo: ex.billNo || '',
+                      billUrl: ex.billUrl || '',
+                      vendor: ex.vendor || '',
+                      qty: Number(ex.totalQty) || 0,
+                      totalPrice: computeItemPricing(ex).grandTotal,
+                      addedAt: ex.updatedAt || now,
+                    },
+                  ];
+            const addQty = Number(incoming.totalQty) || 0;
+            const addPrice = computeItemPricing(incoming).grandTotal;
+            const nextQty = (Number(ex.totalQty) || 0) + addQty;
+            const nextDamaged = Math.min(
+              nextQty,
+              (Number(ex.damagedQty) || 0) + (Number(incoming.damagedQty) || 0)
+            );
+            const nextTotalPrice = computeItemPricing(ex).grandTotal + addPrice;
+            const nextUnitPrice = nextQty > 0 ? nextTotalPrice / nextQty : 0;
+            const newBatch = {
+              id: `bat_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+              purchaseDate: incoming.purchaseDate || '',
+              billNo: incoming.billNo || '',
+              billUrl: incoming.billUrl || '',
+              vendor: incoming.vendor || '',
+              qty: addQty,
+              totalPrice: addPrice,
+              addedAt: now,
+            };
+            nextInventory[idx] = {
+              ...ex,
+              totalQty: nextQty,
+              damagedQty: nextDamaged,
+              totalPrice: nextTotalPrice,
+              unitPrice: nextUnitPrice,
+              purchaseDate: incoming.purchaseDate || ex.purchaseDate,
+              billNo: incoming.billNo || ex.billNo,
+              billUrl: incoming.billUrl || ex.billUrl,
+              vendor: incoming.vendor || ex.vendor,
+              purchaseHistory: [newBatch, ...prevBatches],
+              updatedAt: now,
+            };
+            mergedBatchCount++;
+          } else {
+            nextInventory[idx] = {
+              ...incoming,
+              id: ex.id,
+              purchaseHistory: ex.purchaseHistory || undefined,
+            };
+            updatedCount++;
+          }
         } else {
-          nextInventory.unshift(incoming);
+          const initPrice = computeItemPricing(incoming).grandTotal;
+          nextInventory.unshift({
+            ...incoming,
+            purchaseHistory: [
+              {
+                id: `bat_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                purchaseDate: incoming.purchaseDate || '',
+                billNo: incoming.billNo || '',
+                billUrl: incoming.billUrl || '',
+                vendor: incoming.vendor || '',
+                qty: Number(incoming.totalQty) || 0,
+                totalPrice: initPrice,
+                addedAt: now,
+              },
+            ],
+          });
           addedCount++;
         }
       }
 
       onSaveInventory(nextInventory, loans);
-      onToast(`Imported ${items.length} item(s): ${updatedCount} updated, ${addedCount} added!`);
+      onToast(
+        `Imported ${items.length} item(s): ${addedCount} added, ${mergedBatchCount} new batch(es) merged, ${updatedCount} updated!`
+      );
     } catch (err) {
       console.error('Inventory Excel error:', err);
       onToast(err?.message || 'Could not parse Excel file.');
