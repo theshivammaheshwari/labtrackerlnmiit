@@ -88,6 +88,13 @@ export default function InventoryPanel({
   const [transferTargetLabId, setTransferTargetLabId] = useState('');
   const [transferQty, setTransferQty] = useState(1);
   const [transferNote, setTransferNote] = useState('');
+  const [batchModal, setBatchModal] = useState({ open: false, item: null });
+  const [batchQty, setBatchQty] = useState(1);
+  const [batchDate, setBatchDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [batchBillNo, setBatchBillNo] = useState('');
+  const [batchBillUrl, setBatchBillUrl] = useState('');
+  const [batchVendor, setBatchVendor] = useState('');
+  const [batchPrice, setBatchPrice] = useState('');
   const excelInputRef = useRef(null);
 
   // Item form state
@@ -241,23 +248,168 @@ export default function InventoryPanel({
       updatedAt: now,
     };
 
+    const getBatches = (it) => {
+      if (Array.isArray(it.purchaseHistory) && it.purchaseHistory.length > 0) {
+        return it.purchaseHistory;
+      }
+      return [
+        {
+          id: `bat_init_${it.id || Date.now()}`,
+          purchaseDate: it.purchaseDate || '',
+          billNo: it.billNo || '',
+          billUrl: it.billUrl || '',
+          vendor: it.vendor || '',
+          qty: Number(it.totalQty) || 0,
+          totalPrice: computeItemPricing(it).grandTotal,
+          addedAt: it.updatedAt || now,
+        },
+      ];
+    };
+
     let nextInventory;
+    let toastMsg = itemModal.item ? 'Component updated.' : 'Component added to stock.';
     if (itemModal.item) {
       nextInventory = inventory.map((it) =>
         it.id === itemModal.item.id ? { ...it, ...payload } : it
       );
     } else {
-      nextInventory = [
-        {
-          id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          ...payload,
-        },
-        ...inventory,
-      ];
+      const existingIdx = inventory.findIndex(
+        (it) =>
+          (it.name || '').trim().toLowerCase() === payload.name.toLowerCase() &&
+          (it.itemType || 'Non-Consumable') === payload.itemType
+      );
+      if (existingIdx >= 0) {
+        const ex = inventory[existingIdx];
+        const nextQty = (Number(ex.totalQty) || 0) + total;
+        const nextDamaged = Math.min(nextQty, (Number(ex.damagedQty) || 0) + damaged);
+        const nextTotalPrice = computeItemPricing(ex).grandTotal + totalPrice;
+        const nextUnitPrice = nextQty > 0 ? nextTotalPrice / nextQty : 0;
+        const newBatch = {
+          id: `bat_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          purchaseDate: payload.purchaseDate,
+          billNo: payload.billNo,
+          billUrl: payload.billUrl,
+          vendor: payload.vendor,
+          qty: total,
+          totalPrice,
+          addedAt: now,
+        };
+        nextInventory = inventory.map((it, idx) =>
+          idx === existingIdx
+            ? {
+                ...it,
+                totalQty: nextQty,
+                damagedQty: nextDamaged,
+                totalPrice: nextTotalPrice,
+                unitPrice: nextUnitPrice,
+                purchaseDate: payload.purchaseDate || it.purchaseDate,
+                billNo: payload.billNo || it.billNo,
+                billUrl: payload.billUrl || it.billUrl,
+                vendor: payload.vendor || it.vendor,
+                purchaseHistory: [newBatch, ...getBatches(ex)],
+                updatedAt: now,
+              }
+            : it
+        );
+        toastMsg = `Merged new purchase (+${total}) into "${ex.name}" (Total: ${nextQty})!`;
+      } else {
+        nextInventory = [
+          {
+            id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            ...payload,
+            purchaseHistory: [
+              {
+                id: `bat_${Date.now()}`,
+                purchaseDate: payload.purchaseDate,
+                billNo: payload.billNo,
+                billUrl: payload.billUrl,
+                vendor: payload.vendor,
+                qty: total,
+                totalPrice,
+                addedAt: now,
+              },
+            ],
+          },
+          ...inventory,
+        ];
+      }
     }
     onSaveInventory(nextInventory, loans);
     setItemModal({ open: false, item: null });
-    onToast(itemModal.item ? 'Component updated.' : 'Component added to stock.');
+    onToast(toastMsg);
+  };
+
+  const openBatchModal = (item) => {
+    setBatchQty(1);
+    setBatchDate(new Date().toISOString().slice(0, 10));
+    setBatchBillNo('');
+    setBatchBillUrl('');
+    setBatchVendor('');
+    setBatchPrice('');
+    setBatchModal({ open: true, item });
+  };
+
+  const handleAddPurchaseBatch = (e) => {
+    e.preventDefault();
+    const item = batchModal.item;
+    if (!canEdit || !item) return;
+    const addQty = Math.max(1, Number(batchQty) || 1);
+    const addPrice = Math.max(0, parseFloat(batchPrice) || 0);
+    const now = new Date().toISOString();
+
+    const prevBatches =
+      Array.isArray(item.purchaseHistory) && item.purchaseHistory.length > 0
+        ? item.purchaseHistory
+        : [
+            {
+              id: `bat_init_${item.id}`,
+              purchaseDate: item.purchaseDate || '',
+              billNo: item.billNo || '',
+              billUrl: item.billUrl || '',
+              vendor: item.vendor || '',
+              qty: Number(item.totalQty) || 0,
+              totalPrice: computeItemPricing(item).grandTotal,
+              addedAt: item.updatedAt || now,
+            },
+          ];
+
+    const newBatch = {
+      id: `bat_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      purchaseDate: batchDate || '',
+      billNo: batchBillNo.trim(),
+      billUrl: safeHttpUrl(batchBillUrl),
+      vendor: batchVendor.trim(),
+      qty: addQty,
+      totalPrice: addPrice,
+      addedAt: now,
+    };
+
+    const nextQty = (Number(item.totalQty) || 0) + addQty;
+    const nextTotalPrice = computeItemPricing(item).grandTotal + addPrice;
+    const nextUnitPrice = nextQty > 0 ? nextTotalPrice / nextQty : 0;
+
+    const updatedItem = {
+      ...item,
+      totalQty: nextQty,
+      totalPrice: nextTotalPrice,
+      unitPrice: nextUnitPrice,
+      purchaseDate: newBatch.purchaseDate || item.purchaseDate,
+      billNo: newBatch.billNo || item.billNo,
+      billUrl: newBatch.billUrl || item.billUrl,
+      vendor: newBatch.vendor || item.vendor,
+      purchaseHistory: [newBatch, ...prevBatches],
+      updatedAt: now,
+    };
+
+    const nextInventory = inventory.map((it) => (it.id === item.id ? updatedItem : it));
+    onSaveInventory(nextInventory, loans);
+    setBatchModal({ open: true, item: updatedItem });
+    setBatchQty(1);
+    setBatchBillNo('');
+    setBatchBillUrl('');
+    setBatchVendor('');
+    setBatchPrice('');
+    onToast(`Added +${addQty} × "${item.name}" purchase batch (Total: ${nextQty})!`);
   };
 
   const handleDeleteItem = (item) => {
@@ -1092,13 +1244,21 @@ export default function InventoryPanel({
                               href={safeHttpUrl(item.billUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-sky-600 hover:text-sky-800 hover:underline"
+                              className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-sky-600 hover:text-sky-800 hover:underline mr-2"
                               title="Open scanned bill / invoice copy in Google Drive"
                             >
                               <ExternalLink className="w-3 h-3" />
                               View Bill
                             </a>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => openBatchModal(item)}
+                            className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F5F5FA] border border-slate-200 hover:border-[#F84464] text-[10px] font-semibold text-[#333545]"
+                            title="View purchase history or add a new purchase batch"
+                          >
+                            Batches ({Array.isArray(item.purchaseHistory) && item.purchaseHistory.length > 0 ? item.purchaseHistory.length : 1})
+                          </button>
                         </td>
                         <td className="py-2.5 px-3 border-r border-slate-200 text-slate-600">
                           {canEdit && editingLocId === item.id ? (
@@ -1272,6 +1432,14 @@ export default function InventoryPanel({
                               ) : null}
                               {canEdit && (
                                 <>
+                                  <button
+                                    type="button"
+                                    onClick={() => openBatchModal(item)}
+                                    className="px-1.5 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-[10px] font-bold text-[#1EA83C] hover:bg-emerald-100"
+                                    title="Add new purchase batch (different date / bill) to this item"
+                                  >
+                                    + Stock
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => openEditItem(item)}
@@ -2489,6 +2657,179 @@ export default function InventoryPanel({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Purchase Batches / Add New Stock Modal */}
+      {batchModal.open && batchModal.item && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F2533]/60 backdrop-blur-sm"
+          onClick={() => setBatchModal({ open: false, item: null })}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 bg-[#F5F5FA] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 bg-[#333545] text-white shrink-0">
+              <div>
+                <h3 className="text-base font-bold">
+                  Purchase Batches · {batchModal.item.name}
+                </h3>
+                <p className="text-xs text-slate-300">
+                  Total Qty: {batchModal.item.totalQty} · Total Value: ₹
+                  {computeItemPricing(batchModal.item).grandTotal.toFixed(2)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBatchModal({ open: false, item: null })}
+                className="p-1 rounded-lg text-slate-300 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {canEdit && (
+                <form
+                  onSubmit={handleAddPurchaseBatch}
+                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+                >
+                  <div className="text-xs font-bold text-[#1F2533] flex items-center gap-1.5">
+                    <Plus className="w-4 h-4 text-[#F84464]" />
+                    Add New Purchase Batch (Merges into Same Item)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div>
+                      <label className="block font-semibold text-slate-500 mb-1">New Qty *</label>
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        value={batchQty}
+                        onChange={(e) => setBatchQty(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-2.5 py-1.5 font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-500 mb-1">Purchase Date *</label>
+                      <input
+                        type="date"
+                        required
+                        value={batchDate}
+                        onChange={(e) => setBatchDate(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-2.5 py-1.5 font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-500 mb-1">Batch Total Price (₹)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        placeholder="e.g. 8500"
+                        value={batchPrice}
+                        onChange={(e) => setBatchPrice(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-2.5 py-1.5 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-500 mb-1">Bill / Invoice No</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. INV-408"
+                        value={batchBillNo}
+                        onChange={(e) => setBatchBillNo(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-2.5 py-1.5 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-500 mb-1">Vendor</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Robu.in"
+                        value={batchVendor}
+                        onChange={(e) => setBatchVendor(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-2.5 py-1.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-500 mb-1">Bill Copy (Drive URL)</label>
+                      <input
+                        type="url"
+                        placeholder="https://drive.google.com/..."
+                        value={batchBillUrl}
+                        onChange={(e) => setBatchBillUrl(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-2.5 py-1.5"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      className="px-4 py-1.5 rounded-lg bg-[#F84464] hover:bg-[#E03554] text-white text-xs font-bold flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Purchase Batch
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="space-y-2">
+                <div className="text-xs font-bold uppercase text-slate-500">
+                  Purchase History
+                </div>
+                {(Array.isArray(batchModal.item.purchaseHistory) &&
+                batchModal.item.purchaseHistory.length > 0
+                  ? batchModal.item.purchaseHistory
+                  : [
+                      {
+                        id: 'init',
+                        purchaseDate: batchModal.item.purchaseDate,
+                        billNo: batchModal.item.billNo,
+                        billUrl: batchModal.item.billUrl,
+                        vendor: batchModal.item.vendor,
+                        qty: batchModal.item.totalQty,
+                        totalPrice: computeItemPricing(batchModal.item).grandTotal,
+                      },
+                    ]
+                ).map((b, i) => (
+                  <div
+                    key={b.id || i}
+                    className="rounded-xl border border-slate-200 bg-white p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <div className="font-bold text-[#1F2533]">
+                        Qty: <span className="font-mono text-[#1EA83C]">+{b.qty}</span> ·{' '}
+                        <span className="font-mono">{b.purchaseDate || 'No Date'}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {[b.billNo ? `Bill: ${b.billNo}` : null, b.vendor ? `Vendor: ${b.vendor}` : null]
+                          .filter(Boolean)
+                          .join(' · ') || 'No bill/vendor details'}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono font-bold text-[#1F2533]">
+                        ₹{Number(b.totalPrice || 0).toFixed(2)}
+                      </span>
+                      {safeHttpUrl(b.billUrl) && (
+                        <a
+                          href={safeHttpUrl(b.billUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sky-600 hover:underline font-semibold inline-flex items-center gap-1"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          Bill
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}
