@@ -543,6 +543,107 @@ export function downloadQrStickersPdf(
   return true;
 }
 
+export function downloadRackQrStickersPdf(
+  lab,
+  inventory = [],
+  issuedMap = {},
+  baseUrl = ''
+) {
+  if (!lab?.id || !Array.isArray(inventory) || inventory.length === 0) return false;
+
+  const rackGroupsMap = new Map();
+  for (const item of inventory) {
+    const rack = (item.location || '').trim() || 'General Store';
+    if (!rackGroupsMap.has(rack)) rackGroupsMap.set(rack, []);
+    rackGroupsMap.get(rack).push(item);
+  }
+  const racks = [...rackGroupsMap.entries()];
+  if (racks.length === 0) return false;
+
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const origin = baseUrl || (typeof window !== 'undefined' ? window.location.origin : '');
+
+  const cols = 3;
+  const rows = 5;
+  const perPage = cols * rows;
+  const marginX = 10;
+  const marginY = 12;
+  const gapX = 5;
+  const gapY = 4;
+  const cardW = (pageWidth - marginX * 2 - gapX * (cols - 1)) / cols;
+  const cardH = 51;
+
+  racks.forEach(([rackName, items], idx) => {
+    const idxOnPage = idx % perPage;
+    if (idx > 0 && idxOnPage === 0) doc.addPage();
+
+    const col = idxOnPage % cols;
+    const row = Math.floor(idxOnPage / cols);
+    const x = marginX + col * (cardW + gapX);
+    const y = marginY + row * (cardH + gapY);
+
+    doc.setDrawColor(203, 213, 225);
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(x, y, cardW, cardH, 2, 2, 'FD');
+
+    doc.setFillColor(51, 53, 69);
+    doc.rect(x, y, cardW, 7, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    const labLabel = (lab.name || 'LNMIIT LAB').slice(0, 24);
+    doc.text(`RACK QR · ${labLabel}`, x + cardW / 2, y + 4.7, { align: 'center' });
+
+    const scanUrl = `${origin}/?lab=${encodeURIComponent(lab.id)}&rack=${encodeURIComponent(
+      rackName === 'General Store' ? '' : rackName
+    )}`;
+    const qrSize = 29;
+    drawQrToPdf(doc, scanUrl, x + (cardW - qrSize) / 2, y + 8.5, qrSize);
+
+    doc.setTextColor(31, 37, 51);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text(rackName.slice(0, 22), x + cardW / 2, y + 41.8, { align: 'center' });
+
+    let totalAvail = 0;
+    for (const it of items) {
+      totalAvail += Math.max(
+        0,
+        (Number(it.totalQty) || 0) - (Number(it.damagedQty) || 0) - (issuedMap[it.id] || 0)
+      );
+    }
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.6);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      `${items.length} Component(s) · ${totalAvail} Avail`,
+      x + cardW / 2,
+      y + 46.5,
+      { align: 'center' }
+    );
+  });
+
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      `LNMIIT Central Lab Portal · Storage Rack QR Stickers (${lab.name}) · Page ${i} of ${pageCount}`,
+      pageWidth / 2,
+      pageHeight - 6,
+      { align: 'center' }
+    );
+  }
+
+  const safeName = (lab?.name || 'lab').replace(/\s+/g, '-').toLowerCase();
+  doc.save(`${safeName}-rack-qr-stickers.pdf`);
+  return true;
+}
+
 export function downloadQuizSeatingPdf(lab, booking) {
   if (!booking) return false;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });

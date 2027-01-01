@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Package,
   Plus,
@@ -22,6 +22,7 @@ import {
   XCircle,
   ExternalLink,
   ArrowLeftRight,
+  QrCode,
 } from 'lucide-react';
 import {
   INVENTORY_CATEGORIES,
@@ -40,6 +41,7 @@ import {
   downloadIssueRegisterPdf,
   downloadDeadStockRegisterPdf,
   downloadDamageRecoverySlipPdf,
+  downloadRackQrStickersPdf,
 } from '../utils/pdfRegisters';
 import ActionMenu from './ActionMenu';
 import ExportFilterBar from './ExportFilterBar';
@@ -56,6 +58,7 @@ export default function InventoryPanel({
   userProfile = null,
   exportFilter = null,
   onExportFilterChange = null,
+  initialSearch = '',
   canEdit,
   ownerName,
   ownerEmail,
@@ -68,7 +71,11 @@ export default function InventoryPanel({
   onToast,
 }) {
   const [subTab, setSubTab] = useState('stock'); // 'stock' | 'loans'
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch || '');
+
+  useEffect(() => {
+    if (initialSearch) setSearch(initialSearch);
+  }, [initialSearch]);
   const [typeFilter, setTypeFilter] = useState(''); // '' | 'Consumable' | 'Non-Consumable'
   const [categoryFilter, setCategoryFilter] = useState('');
   const [itemModal, setItemModal] = useState({ open: false, item: null });
@@ -1090,6 +1097,21 @@ export default function InventoryPanel({
                         const ok = downloadDeadStockRegisterPdf(lab || { name: labName }, condemnedItems);
                         if (!ok) onToast('No condemned / dead stock items yet.');
                         else onToast('Dead Stock Write-Off Register (PDF) downloaded!');
+                      },
+                    },
+                    { heading: 'Storage Rack QR Labels' },
+                    {
+                      label: 'Rack QR Stickers (PDF)',
+                      icon: QrCode,
+                      onClick: () => {
+                        const ok = downloadRackQrStickersPdf(
+                          lab || { id: lab?.id || 'lab', name: labName },
+                          inventory,
+                          issuedMap,
+                          window.location.origin
+                        );
+                        if (!ok) onToast('Add inventory items first to generate Rack QR Stickers.');
+                        else onToast('Storage Rack QR Stickers (PDF) downloaded!');
                       },
                     },
                   ]}

@@ -250,6 +250,7 @@ export default function App() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [lostFoundOpen, setLostFoundOpen] = useState(false);
   const [lostFoundItems, setLostFoundItems] = useState([]);
+  const [rackSearch, setRackSearch] = useState('');
   const [facultyRequests, setFacultyRequests] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
@@ -702,11 +703,15 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const labParam = params.get('lab');
     const pcParam = params.get('pc');
+    const rackParam = params.get('rack');
     if (labParam) {
       const targetLab = labs.find((l) => l.id === labParam);
       if (targetLab) {
         setSelectedLabId(targetLab.id);
-        if (pcParam) {
+        if (rackParam !== null) {
+          setActiveSection('inventory');
+          if (rackParam) setRackSearch(rackParam);
+        } else if (pcParam) {
           const maxUnits = targetLab.totalPcs || DEFAULT_TOTAL_PCS;
           const num = Number(pcParam);
           if (Number.isInteger(num) && num >= 1 && num <= maxUnits) {
@@ -2815,6 +2820,7 @@ export default function App() {
                 userProfile={userProfile}
                 exportFilter={exportFilter}
                 onExportFilterChange={setExportFilter}
+                initialSearch={rackSearch}
                 canEdit={canEdit}
                 ownerName={selectedLab.ownerName || user?.displayName || ''}
                 ownerEmail={selectedLab.ownerEmail || user?.email || ''}
