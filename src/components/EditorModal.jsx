@@ -56,12 +56,20 @@ export default function EditorModal({
   const [reportNotes, setReportNotes] = useState('');
   const [selectedItEmail, setSelectedItEmail] = useState('');
   const [ip, setIp] = useState('');
+  const [mac, setMac] = useState('');
+  const [pcName, setPcName] = useState('');
+  const [sheetUpdatedAt, setSheetUpdatedAt] = useState('');
   const [os, setOs] = useState('');
   const [assetCode, setAssetCode] = useState('');
   const [cpuModel, setCpuModel] = useState('');
   const [cpuSerialNo, setCpuSerialNo] = useState('');
+  const [processor, setProcessor] = useState('');
   const [tftModel, setTftModel] = useState('');
   const [tftSerialNo, setTftSerialNo] = useState('');
+  const [ramGb, setRamGb] = useState('');
+  const [ramDetails, setRamDetails] = useState('');
+  const [storage, setStorage] = useState('');
+  const [graphics, setGraphics] = useState('');
   const [nextCalibrationDate, setNextCalibrationDate] = useState('');
   const [amcExpiryDate, setAmcExpiryDate] = useState('');
   const [amcVendor, setAmcVendor] = useState('');
@@ -88,12 +96,20 @@ export default function EditorModal({
     setReportIssues([]);
     setReportNotes('');
     setIp(asset?.ip || '');
+    setMac(asset?.mac || '');
+    setPcName(asset?.pcName || '');
+    setSheetUpdatedAt(asset?.sheetUpdatedAt || '');
     setOs(asset?.os || '');
     setAssetCode(asset?.assetCode || '');
     setCpuModel(asset?.cpuModel || '');
     setCpuSerialNo(asset?.cpuSerialNo || asset?.serialNo || '');
+    setProcessor(asset?.processor || '');
     setTftModel(asset?.tftModel || '');
     setTftSerialNo(asset?.tftSerialNo || '');
+    setRamGb(asset?.ramGb || '');
+    setRamDetails(asset?.ramDetails || '');
+    setStorage(asset?.storage || '');
+    setGraphics(asset?.graphics || '');
     setNextCalibrationDate(asset?.nextCalibrationDate || '');
     setAmcExpiryDate(asset?.amcExpiryDate || '');
     setAmcVendor(asset?.amcVendor || '');
@@ -134,23 +150,44 @@ export default function EditorModal({
     e.preventDefault();
     if (readOnly || !onSaveAsset) return;
     onSaveAsset(pcId, {
-      ip: ip.trim(),
-      os: os.trim(),
-      assetCode: assetCode.trim(),
-      cpuModel: cpuModel.trim(),
-      cpuSerialNo: cpuSerialNo.trim(),
-      tftModel: tftModel.trim(),
-      tftSerialNo: tftSerialNo.trim(),
-      nextCalibrationDate: nextCalibrationDate || '',
-      amcExpiryDate: amcExpiryDate || '',
-      amcVendor: amcVendor.trim(),
-      purchaseDate: purchaseDate || '',
-      billNo: billNo.trim(),
-      billUrl: safeHttpUrl(billUrl),
-      vendor: vendor.trim(),
-      unitPrice: Math.max(0, parseFloat(unitPrice) || 0),
-      sopUrl: sopUrl.trim(),
-      ...(labType === 'ece' && !isFixture ? { benchItems } : {}),
+      ...(isPcStation
+        ? {
+            sheetUpdatedAt: sheetUpdatedAt.trim(),
+            pcName: pcName.trim(),
+            assetCode: assetCode.trim(),
+            cpuModel: cpuModel.trim(),
+            cpuSerialNo: cpuSerialNo.trim(),
+            processor: processor.trim(),
+            tftModel: tftModel.trim(),
+            tftSerialNo: tftSerialNo.trim(),
+            ip: ip.trim(),
+            mac: mac.trim(),
+            ramGb: ramGb.trim(),
+            ramDetails: ramDetails.trim(),
+            storage: storage.trim(),
+            graphics: graphics.trim(),
+            billUrl: safeHttpUrl(billUrl),
+            sopUrl: sopUrl.trim(),
+          }
+        : {
+            ip: ip.trim(),
+            os: os.trim(),
+            assetCode: assetCode.trim(),
+            cpuModel: cpuModel.trim(),
+            cpuSerialNo: cpuSerialNo.trim(),
+            tftModel: tftModel.trim(),
+            tftSerialNo: tftSerialNo.trim(),
+            nextCalibrationDate: nextCalibrationDate || '',
+            amcExpiryDate: amcExpiryDate || '',
+            amcVendor: amcVendor.trim(),
+            purchaseDate: purchaseDate || '',
+            billNo: billNo.trim(),
+            billUrl: safeHttpUrl(billUrl),
+            vendor: vendor.trim(),
+            unitPrice: Math.max(0, parseFloat(unitPrice) || 0),
+            sopUrl: sopUrl.trim(),
+            ...(labType === 'ece' && !isFixture ? { benchItems } : {}),
+          }),
     });
   };
 
@@ -256,19 +293,20 @@ export default function EditorModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {(isPcStation
                     ? [
-                        { label: 'IP Address', value: asset?.ip, mono: true },
-                        { label: 'Operating System (OS)', value: asset?.os },
+                        { label: 'Updated', value: asset?.sheetUpdatedAt, mono: true },
+                        { label: 'PC Name', value: asset?.pcName, mono: true },
                         { label: 'Asset Code', value: asset?.assetCode, mono: true },
-                        { label: 'CPU Model', value: asset?.cpuModel },
-                        { label: 'CPU Serial No', value: asset?.cpuSerialNo || asset?.serialNo, mono: true },
-                        { label: 'TFT Model', value: asset?.tftModel },
-                        { label: 'TFT Serial No', value: asset?.tftSerialNo, mono: true },
-                        { label: 'Next Calibration / Service', value: asset?.nextCalibrationDate, mono: true },
-                        { label: 'Warranty / AMC Expiry', value: asset?.amcExpiryDate, mono: true },
-                        { label: 'AMC / Vendor Contact', value: asset?.amcVendor },
-                        { label: 'Purchase Date', value: asset?.purchaseDate, mono: true },
-                        { label: 'Bill / Invoice No', value: asset?.billNo, mono: true },
-                        { label: 'Purchase Price (₹)', value: asset?.unitPrice > 0 ? `₹${asset.unitPrice}` : '' , mono: true },
+                        { label: 'Model', value: asset?.cpuModel },
+                        { label: 'System Serial', value: asset?.cpuSerialNo || asset?.serialNo, mono: true },
+                        { label: 'Processor', value: asset?.processor },
+                        { label: 'Monitor', value: asset?.tftModel },
+                        { label: 'Monitor Serial', value: asset?.tftSerialNo, mono: true },
+                        { label: 'IP', value: asset?.ip, mono: true },
+                        { label: 'MAC', value: asset?.mac, mono: true },
+                        { label: 'Total RAM GB', value: asset?.ramGb, mono: true },
+                        { label: 'RAM Details', value: asset?.ramDetails },
+                        { label: 'Storage', value: asset?.storage },
+                        { label: 'Graphics', value: asset?.graphics },
                       ]
                     : [
                         { label: 'Equipment / Instrument Model', value: asset?.cpuModel },
@@ -378,36 +416,219 @@ export default function EditorModal({
             ) : (
               <form onSubmit={handleAssetSubmit} className="p-6 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {isPcStation && (
+                  {isPcStation ? (
                     <>
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                          IP_Address
+                          PC Name
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={pcName}
+                          onChange={(e) => setPcName(e.target.value)}
+                          placeholder="e.g. CP-LAB1-PC66"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Asset Code
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={assetCode}
+                          onChange={(e) => setAssetCode(e.target.value)}
+                          placeholder="e.g. LNMIIT-CSE-066"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Model
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={cpuModel}
+                          onChange={(e) => setCpuModel(e.target.value)}
+                          placeholder="e.g. HP ProDesk 400 G2 MT"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          System Serial
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={cpuSerialNo}
+                          onChange={(e) => setCpuSerialNo(e.target.value)}
+                          placeholder="e.g. INA515TBV6"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Processor
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={140}
+                          value={processor}
+                          onChange={(e) => setProcessor(e.target.value)}
+                          placeholder="e.g. Intel(R) Core(TM) i7-4790 CPU @ 3.60GHz"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Monitor
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={tftModel}
+                          onChange={(e) => setTftModel(e.target.value)}
+                          placeholder="e.g. HP V193"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Monitor Serial
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={tftSerialNo}
+                          onChange={(e) => setTftSerialNo(e.target.value)}
+                          placeholder="e.g. 3CQ5072QWG"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          IP
                         </label>
                         <input
                           type="text"
                           maxLength={45}
                           value={ip}
                           onChange={(e) => setIp(e.target.value)}
-                          placeholder="e.g. 172.16.1.101"
+                          placeholder="e.g. 172.22.12.153"
                           className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                          OS
+                          MAC
                         </label>
                         <input
                           type="text"
-                          maxLength={60}
-                          value={os}
-                          onChange={(e) => setOs(e.target.value)}
-                          placeholder="Windows / Ubuntu / Dual Boot"
+                          maxLength={45}
+                          value={mac}
+                          onChange={(e) => setMac(e.target.value)}
+                          placeholder="e.g. 34:64:A9:1F:83:13"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Total RAM GB
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={20}
+                          value={ramGb}
+                          onChange={(e) => setRamGb(e.target.value)}
+                          placeholder="e.g. 8"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Updated
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={40}
+                          value={sheetUpdatedAt}
+                          onChange={(e) => setSheetUpdatedAt(e.target.value)}
+                          placeholder="e.g. 1/1/2027"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm font-mono text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          RAM Details
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={200}
+                          value={ramDetails}
+                          onChange={(e) => setRamDetails(e.target.value)}
+                          placeholder="e.g. DIMM3: 8GB Hynix/Hyundai 1600 SN 68141494"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Storage
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={240}
+                          value={storage}
+                          onChange={(e) => setStorage(e.target.value)}
+                          placeholder="e.g. ST500DM002-1BD142 466GB | Samsung SSD 870 EVO 500GB"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Graphics
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={200}
+                          value={graphics}
+                          onChange={(e) => setGraphics(e.target.value)}
+                          placeholder="e.g. Intel(R) HD Graphics 4600 | NVIDIA GeForce GTX 750"
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          Bill / Invoice Copy URL (Google Drive)
+                        </label>
+                        <input
+                          type="url"
+                          maxLength={400}
+                          value={billUrl}
+                          onChange={(e) => setBillUrl(e.target.value)}
+                          placeholder="https://drive.google.com/file/d/..."
+                          className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                          SOP / Safety Manual URL
+                        </label>
+                        <input
+                          type="url"
+                          maxLength={400}
+                          value={sopUrl}
+                          onChange={(e) => setSopUrl(e.target.value)}
+                          placeholder="https://... (Google Drive PDF or Manual link)"
                           className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                         />
                       </div>
                     </>
-                  )}
+                  ) : (
+                    <>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                       Asset_Code
@@ -423,20 +644,20 @@ export default function EditorModal({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      {isPcStation ? 'CPU_Model' : 'Machine / Instrument Model'}
+                      Machine / Instrument Model
                     </label>
                     <input
                       type="text"
                       maxLength={80}
                       value={cpuModel}
                       onChange={(e) => setCpuModel(e.target.value)}
-                      placeholder={labType === 'computer' ? 'HP ProDesk 400 G7' : 'Tektronix DSO / CNC Lathe'}
+                      placeholder="Tektronix DSO / CNC Lathe"
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      {labType === 'computer' ? 'CPU_Serial_No' : 'Serial No'}
+                      Serial No
                     </label>
                     <input
                       type="text"
@@ -449,20 +670,20 @@ export default function EditorModal({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      {labType === 'computer' ? 'TFT_Model' : 'Secondary Unit / Probe'}
+                      Secondary Unit / Probe
                     </label>
                     <input
                       type="text"
                       maxLength={80}
                       value={tftModel}
                       onChange={(e) => setTftModel(e.target.value)}
-                      placeholder={labType === 'computer' ? 'HP P22v G4' : 'Optional'}
+                      placeholder="Optional"
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                      {labType === 'computer' ? 'TFT_Serial_No' : 'Secondary Serial No'}
+                      Secondary Serial No
                     </label>
                     <input
                       type="text"
@@ -585,6 +806,8 @@ export default function EditorModal({
                       className="w-full rounded-lg border border-slate-300 bg-[#F5F5FA] px-3 py-2 text-sm text-[#1F2533] focus:outline-none focus:ring-2 focus:ring-[#F84464]/40 focus:bg-white"
                     />
                   </div>
+                    </>
+                  )}
                 </div>
                 {labType === 'ece' && !isFixture && (
                   <div className="rounded-xl border border-slate-200 overflow-hidden">

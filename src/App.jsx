@@ -48,6 +48,7 @@ import {
   Radio,
   ScanSearch,
   PackageSearch,
+  RefreshCw,
 } from 'lucide-react';
 import {
   auth,
@@ -84,6 +85,7 @@ import {
   computeItemPricing,
   downloadCompleteLabWorkbook,
   parseAssetExcel,
+  parseGoogleSheetPayload,
   decodeTrackerData,
   defaultBenchEquipment,
   defaultLayout,
@@ -111,6 +113,7 @@ import KioskDisplayModal from './components/KioskDisplayModal';
 import FreeLabsNowModal from './components/FreeLabsNowModal';
 import DataAuditScannerModal from './components/DataAuditScannerModal';
 import LostFoundModal from './components/LostFoundModal';
+import SheetSyncModal from './components/SheetSyncModal';
 import ExportFilterBar from './components/ExportFilterBar';
 import AuditModal from './components/AuditModal';
 import NoDuesModal from './components/NoDuesModal';
@@ -251,6 +254,8 @@ export default function App() {
   const [lostFoundOpen, setLostFoundOpen] = useState(false);
   const [lostFoundItems, setLostFoundItems] = useState([]);
   const [rackSearch, setRackSearch] = useState('');
+  const [sheetSyncOpen, setSheetSyncOpen] = useState(false);
+  const autoSyncedLabIdsRef = useRef(new Set());
   const [facultyRequests, setFacultyRequests] = useState([]);
   const [registeredUsers, setRegisteredUsers] = useState([]);
   const [myFacultyRequest, setMyFacultyRequest] = useState(null);
@@ -1883,6 +1888,81 @@ export default function App() {
     }
   };
 
+  const handleSyncFromGoogleSheet = async (rawUrl, { silent = false } = {}) => {
+    if (!canEdit || !selectedLab?.id || !rawUrl) return;
+    const url = String(rawUrl).trim();
+    if (!url) return;
+
+    let fetchUrl = url;
+    if (url.startsWith('https://docs.google.com/spreadsheets/d/')) {
+      const idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      const gidMatch = url.match(/[?&#]gid=(\d+)/);
+      if (idMatch) {
+        fetchUrl = `https://docs.google.com/spreadsheets/d/${idMatch[1]}/export?format=csv${
+          gidMatch ? `&gid=${gidMatch[1]}` : ''
+        }`;
+      }
+    }
+
+    try {
+      let rawText = '';
+      // 1. Try direct browser fetch first (works directly for Apps Script /exec deployed to Anyone)
+      try {
+        const directResp = await fetch(fetchUrl, { redirect: 'follow' });
+        if (!directResp.ok) throw new Error(`HTTP ${directResp.status}`);
+        rawText = await directResp.text();
+      } catch {
+        // 2. Fallback to Vercel serverless proxy if CORS or redirect blocks direct fetch
+        const proxyResp = await fetch('/api/sheet-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+        const proxyData = await proxyResp.json().catch(() => ({}));
+        if (!proxyResp.ok || !proxyData.ok) {
+          throw new Error(proxyData.error || 'Could not fetch Google Sheet');
+        }
+        rawText = proxyData.text || '';
+      }
+
+      const { assets: parsed, count } = parseGoogleSheetPayload(
+        rawText,
+        totalPcs,
+        assetsMap
+      );
+      const nextAssets = { ...assetsMap, ...parsed };
+      const now = new Date().toISOString();
+      await updateDoc(doc(db, 'labs', selectedLab.id), {
+        assets: nextAssets,
+        pcSheetLastSync: now,
+        updatedAt: now,
+      });
+      if (!silent) {
+        showToast(`Synced ${count} PC(s) from Google Sheet!`);
+      }
+    } catch (err) {
+      console.error('Google Sheet sync error:', err);
+      if (!silent) {
+        showToast(err?.message || 'Failed to sync from Google Sheet.');
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (
+      !canEdit ||
+      !selectedLab?.id ||
+      labType !== 'computer' ||
+      !selectedLab?.pcSheetAutoSync ||
+      !selectedLab?.pcSheetUrl
+    ) {
+      return;
+    }
+    if (autoSyncedLabIdsRef.current.has(selectedLab.id)) return;
+    autoSyncedLabIdsRef.current.add(selectedLab.id);
+    handleSyncFromGoogleSheet(selectedLab.pcSheetUrl, { silent: true });
+  }, [canEdit, selectedLab?.id, labType, selectedLab?.pcSheetAutoSync, selectedLab?.pcSheetUrl]);
+
   const handleRestore = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -2770,7 +2850,16 @@ export default function App() {
                       },
                       ...(canEdit
                         ? [
-                            { heading: 'Bulk Asset Upload' },
+                            { heading: 'Bulk Asset Upload & Sheet Sync' },
+                            ...(labType === 'computer'
+                              ? [
+                                  {
+                                    label: 'Sync Google Sheet',
+                                    icon: RefreshCw,
+                                    onClick: () => setSheetSyncOpen(true),
+                                  },
+                                ]
+                              : []),
                             {
                               label: 'Upload Assets (Excel)',
                               icon: Upload,
@@ -4101,6 +4190,28 @@ export default function App() {
         onClose={() => setLostFoundOpen(false)}
         onToast={showToast}
       />
+
+      {canEdit && selectedLab && (
+        <SheetSyncModal
+          open={sheetSyncOpen}
+          lab={selectedLab}
+          onClose={() => setSheetSyncOpen(false)}
+          onSaveConfig={async ({ pcSheetUrl, pcSheetAutoSync }) => {
+            try {
+              await updateDoc(doc(db, 'labs', selectedLab.id), {
+                pcSheetUrl,
+                pcSheetAutoSync,
+                updatedAt: new Date().toISOString(),
+              });
+              showToast('Google Sheet link saved!');
+            } catch (err) {
+              console.error('Save sheet config error:', err);
+              showToast('Could not save Google Sheet config.');
+            }
+          }}
+          onSyncNow={(url) => handleSyncFromGoogleSheet(url, { silent: false })}
+        />
+      )}
 
       <AllLabsOverviewModal
         open={allLabsOpen}

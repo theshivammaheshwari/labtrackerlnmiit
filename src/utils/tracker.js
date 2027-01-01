@@ -453,9 +453,57 @@ export function buildAssetTemplateCsv(totalPcs = DEFAULT_TOTAL_PCS, labType = 'c
     return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
   }
   const lines = [
-    ['PC', 'IP_Address', 'OS', 'Asset_Code', 'CPU_Model', 'CPU_Serial_No', 'TFT_Model', 'TFT_Serial_No', 'Purchase_Date', 'Bill_No', 'Bill_URL', 'Vendor', 'Unit_Price', 'AMC_Expiry', 'AMC_Vendor', 'Next_Calibration_Due', 'SOP_URL'],
-    ['PC 01', '172.16.1.101', 'Dual Boot (Windows / Ubuntu)', 'LNMIIT-CSE-001', 'HP ProDesk 400 G7', 'CPU-SN-12345', 'HP P22v G4', 'TFT-SN-67890', '2025-07-10', 'INV-CSE-101', '', 'HP India', '48500', '2028-07-10', 'HP Care', '', ''],
-    ['PC 02', '172.16.1.102', 'Ubuntu', 'LNMIIT-CSE-002', 'HP ProDesk 400 G7', 'CPU-SN-12346', 'HP P22v G4', 'TFT-SN-67891', '2025-07-10', 'INV-CSE-101', '', 'HP India', '48500', '2028-07-10', 'HP Care', '', ''],
+    [
+      'Updated',
+      'PC Name',
+      'Asset Code',
+      'Model',
+      'System Serial',
+      'Processor',
+      'Monitor',
+      'Monitor Serial',
+      'IP',
+      'MAC',
+      'Total RAM GB',
+      'RAM Details',
+      'Storage',
+      'Graphics',
+      'Bill / Invoice Copy URL (Google Drive)',
+    ],
+    [
+      '1/1/2027',
+      'CP-LAB1-PC01',
+      'LNMIIT-CSE-001',
+      'HP ProDesk 400 G2 MT',
+      'INA515TBV6',
+      'Intel(R) Core(TM) i7-4790 CPU @ 3.60GHz',
+      'HP V193',
+      '3CQ5072QWG',
+      '172.22.12.101',
+      '34:64:A9:1F:83:01',
+      '8',
+      'DIMM3: 8GB Hynix/Hyundai 1600 SN 68141494',
+      'ST500DM002-1BD142 466GB | Samsung SSD 870 EVO 500GB',
+      'Intel(R) HD Graphics 4600 | NVIDIA GeForce GTX 750',
+      '',
+    ],
+    [
+      '1/1/2027',
+      'CP-LAB1-PC02',
+      'LNMIIT-CSE-002',
+      'HP ProDesk 400 G2 MT',
+      'INA515TBV7',
+      'Intel(R) Core(TM) i7-4790 CPU @ 3.60GHz',
+      'HP V193',
+      '3CQ5072QWH',
+      '172.22.12.102',
+      '34:64:A9:1F:83:02',
+      '8',
+      'DIMM3: 8GB Hynix/Hyundai 1600',
+      'Samsung SSD 870 EVO 500GB',
+      'Intel(R) HD Graphics 4600',
+      '',
+    ],
   ];
   return '\uFEFF' + lines.map((l) => l.map((v) => `"${v}"`).join(',')).join('\r\n');
 }
@@ -513,39 +561,41 @@ export function buildAssetsExportCsv(assetsMap = {}, totalPcs = DEFAULT_TOTAL_PC
   }
   const lines = [
     [
-      LAB_TYPES[labType]?.unitLabel || 'PC',
-      'IP_Address',
-      'OS',
-      'Asset_Code',
-      'CPU_Model',
-      'CPU_Serial_No',
-      'TFT_Model',
-      'TFT_Serial_No',
-      'Purchase_Date',
-      'Bill_No',
-      'Vendor',
-      'Unit_Price',
-      'Next_Calibration_Due',
-      'SOP_URL',
+      'Updated',
+      'PC Name',
+      'Asset Code',
+      'Model',
+      'System Serial',
+      'Processor',
+      'Monitor',
+      'Monitor Serial',
+      'IP',
+      'MAC',
+      'Total RAM GB',
+      'RAM Details',
+      'Storage',
+      'Graphics',
+      'Bill / Invoice Copy URL (Google Drive)',
     ],
   ];
   for (let id = 1; id <= totalPcs; id++) {
     const a = assetsMap[id] || {};
     lines.push([
-      stationName(id, labType),
-      a.ip || '',
-      a.os || '',
+      a.sheetUpdatedAt || '',
+      a.pcName || stationName(id, labType),
       a.assetCode || '',
       a.cpuModel || '',
       a.cpuSerialNo || a.serialNo || '',
+      a.processor || '',
       a.tftModel || '',
       a.tftSerialNo || '',
-      a.purchaseDate || '',
-      a.billNo || '',
-      a.vendor || '',
-      a.unitPrice ?? '',
-      a.nextCalibrationDate || '',
-      a.sopUrl || '',
+      a.ip || '',
+      a.mac || '',
+      a.ramGb || '',
+      a.ramDetails || '',
+      a.storage || '',
+      a.graphics || '',
+      a.billUrl || '',
     ]);
   }
   return '\uFEFF' + lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
@@ -648,75 +698,168 @@ export function parseAssetExcel(
     return { assets: nextAssets, count: matchedBenches.size };
   }
 
+  return parsePcRowsToAssets(rows, totalPcs, existingAssets);
+}
+
+export function extractPcNumber(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return null;
+  const pcMatch = s.match(/pc\s*[-_#]?\s*(\d+)/i);
+  if (pcMatch) return Number(pcMatch[1]);
+  const endMatch = s.match(/(\d+)\s*$/);
+  if (endMatch) return Number(endMatch[1]);
+  const anyMatch = s.match(/(\d+)/);
+  return anyMatch ? Number(anyMatch[1]) : null;
+}
+
+export function parsePcRowsToAssets(
+  rows = [],
+  totalPcs = DEFAULT_TOTAL_PCS,
+  existingAssets = {}
+) {
+  const normalizeKey = (k) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const nextAssets = {};
+  let matchedCount = 0;
+
   for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
     const mapped = {};
     for (const [k, v] of Object.entries(row)) {
       mapped[normalizeKey(k)] = String(v ?? '').trim();
     }
 
-    const rawPc = mapped.pc || mapped.pcno || mapped.pcnumber || mapped.computer || mapped.id || '';
-    const pcMatch = rawPc.match(/\d+/);
-    if (!pcMatch) continue;
-    const pcId = Number(pcMatch[0]);
+    const rawPc =
+      mapped.pcname ||
+      mapped.pc ||
+      mapped.pcno ||
+      mapped.pcnumber ||
+      mapped.computer ||
+      mapped.hostname ||
+      mapped.id ||
+      '';
+    const pcId = extractPcNumber(rawPc);
     if (!Number.isInteger(pcId) || pcId < 1 || pcId > totalPcs) continue;
 
-    const ip = mapped.ipaddress || mapped.ip || '';
-    const os = mapped.os || mapped.operatingsystem || '';
-    const assetCode = mapped.assetcode || mapped.asset || mapped.assetid || '';
-    const cpuModel = mapped.cpumodel || mapped.cpu || '';
+    const prev = existingAssets[pcId] || {};
+    const pcNameVal = mapped.pcname || rawPc || prev.pcName || '';
+    const sheetUpdatedAt = mapped.updated || mapped.lastupdated || prev.sheetUpdatedAt || '';
+    const ip = mapped.ipaddress || mapped.ip || prev.ip || '';
+    const mac = mapped.mac || mapped.macaddress || prev.mac || '';
+    const os = mapped.os || mapped.operatingsystem || prev.os || '';
+    const assetCode =
+      mapped.assetcode || mapped.asset || mapped.assetid || prev.assetCode || '';
+    const cpuModel =
+      mapped.model || mapped.cpumodel || mapped.systemmodel || prev.cpuModel || '';
     const cpuSerialNo =
+      mapped.systemserial ||
       mapped.cpuserialno ||
       mapped.cpuserial ||
       mapped.serialno ||
       mapped.serialnumber ||
       mapped.serial ||
       mapped.sn ||
+      prev.cpuSerialNo ||
       '';
-    const tftModel = mapped.tftmodel || mapped.monitormodel || mapped.tft || '';
+    const processor = mapped.processor || mapped.cpu || prev.processor || '';
+    const tftModel =
+      mapped.monitor || mapped.tftmodel || mapped.monitormodel || mapped.tft || prev.tftModel || '';
     const tftSerialNo =
+      mapped.monitorserial ||
       mapped.tftserialno ||
       mapped.tftserial ||
       mapped.monitorserialno ||
-      mapped.monitorserial ||
+      prev.tftSerialNo ||
       '';
-    const purchaseDate = mapped.purchasedate || mapped.date || '';
-    const billNo = mapped.billno || mapped.invoiceno || mapped.bill || '';
-    const billUrl = safeHttpUrl(mapped.billurl || mapped.billlink || mapped.invoicelink || mapped.drivelink || '');
-    const vendor = mapped.vendor || mapped.supplier || '';
-    const unitPrice = Math.max(
-      0,
-      parseFloat(mapped.unitprice || mapped.price || mapped.cost || '0') || 0
-    );
-    const amcExpiryDate = mapped.amcexpiry || mapped.amcexpirydate || mapped.warrantyexpiry || '';
-    const amcVendor = mapped.amcvendor || mapped.amccontact || '';
-    const nextCalibrationDate = mapped.nextcalibrationdue || mapped.calibrationdue || '';
-    const sopUrl = safeHttpUrl(mapped.sopurl || mapped.sop || '');
+    const ramGb = mapped.totalramgb || mapped.ramgb || mapped.ram || prev.ramGb || '';
+    const ramDetails = mapped.ramdetails || prev.ramDetails || '';
+    const storage = mapped.storage || mapped.disk || mapped.hdd || mapped.ssd || prev.storage || '';
+    const graphics = mapped.graphics || mapped.gpu || prev.graphics || '';
+    const rawBillUrl =
+      mapped.billinvoicecopyurlgoogledrive ||
+      mapped.billurl ||
+      mapped.billlink ||
+      mapped.invoicelink ||
+      mapped.drivelink ||
+      '';
+    const billUrl = safeHttpUrl(rawBillUrl) || prev.billUrl || '';
+    const sopUrl = safeHttpUrl(mapped.sopurl || mapped.sop || '') || prev.sopUrl || '';
 
     nextAssets[pcId] = {
+      ...prev,
+      sheetUpdatedAt,
+      pcName: pcNameVal,
       ip,
+      mac,
       os,
       assetCode,
       cpuModel,
       cpuSerialNo,
+      processor,
       tftModel,
       tftSerialNo,
-      purchaseDate,
-      billNo,
+      ramGb,
+      ramDetails,
+      storage,
+      graphics,
       billUrl,
-      vendor,
-      unitPrice,
-      amcExpiryDate,
-      amcVendor,
-      nextCalibrationDate,
       sopUrl,
     };
     matchedCount++;
   }
 
   if (matchedCount === 0) {
-    throw new Error('No valid PC rows found (need a PC column like PC 01 or 1)');
+    throw new Error('No valid PC rows found (need a PC Name or PC column like CP-LAB1-PC66 or PC 01)');
   }
   return { assets: nextAssets, count: matchedCount };
+}
+
+export function parseGoogleSheetPayload(
+  rawText,
+  totalPcs = DEFAULT_TOTAL_PCS,
+  existingAssets = {}
+) {
+  const trimmed = String(rawText || '').trim();
+  if (!trimmed) throw new Error('Empty response from Google Sheet');
+
+  // 1. Try JSON (from Google Apps Script doGet returning JSON array or { data: [...] } / { rows: [...] })
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      const arr = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.data)
+        ? parsed.data
+        : Array.isArray(parsed?.rows)
+        ? parsed.rows
+        : Array.isArray(parsed?.items)
+        ? parsed.items
+        : null;
+      if (arr) {
+        if (arr.length > 0 && Array.isArray(arr[0])) {
+          // 2D array with header row
+          const headers = arr[0].map((h) => String(h ?? '').trim());
+          const objects = arr.slice(1).map((r) => {
+            const obj = {};
+            headers.forEach((h, i) => {
+              obj[h] = r[i] ?? '';
+            });
+            return obj;
+          });
+          return parsePcRowsToAssets(objects, totalPcs, existingAssets);
+        }
+        return parsePcRowsToAssets(arr, totalPcs, existingAssets);
+      }
+    } catch {
+      // Fall through to CSV parsing
+    }
+  }
+
+  // 2. Parse as CSV
+  const wb = XLSX.read(trimmed, { type: 'string' });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  if (!sheet) throw new Error('Could not parse Sheet CSV');
+  const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+  return parsePcRowsToAssets(rows, totalPcs, existingAssets);
 }
 
 export const INVENTORY_CATEGORIES = [
