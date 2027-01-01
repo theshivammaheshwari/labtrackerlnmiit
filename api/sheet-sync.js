@@ -18,14 +18,21 @@ export default async function handler(req, res) {
   }
 
   if (isGoogleSheet) {
-    const idMatch = targetUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+    const pubMatch = targetUrl.match(/\/spreadsheets\/d\/e\/([a-zA-Z0-9-_]+)/);
     const gidMatch = targetUrl.match(/[?&#]gid=(\d+)/);
-    if (!idMatch) {
-      return res.status(400).json({ ok: false, error: 'Invalid Google Sheet URL' });
+    if (pubMatch) {
+      targetUrl = `https://docs.google.com/spreadsheets/d/e/${pubMatch[1]}/pub?output=csv${
+        gidMatch ? `&gid=${gidMatch[1]}&single=true` : ''
+      }`;
+    } else {
+      const idMatch = targetUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (!idMatch) {
+        return res.status(400).json({ ok: false, error: 'Invalid Google Sheet URL' });
+      }
+      targetUrl = `https://docs.google.com/spreadsheets/d/${idMatch[1]}/export?format=csv${
+        gidMatch ? `&gid=${gidMatch[1]}` : ''
+      }`;
     }
-    targetUrl = `https://docs.google.com/spreadsheets/d/${idMatch[1]}/export?format=csv${
-      gidMatch ? `&gid=${gidMatch[1]}` : ''
-    }`;
   }
 
   try {

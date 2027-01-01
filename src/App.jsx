@@ -1895,12 +1895,19 @@ export default function App() {
 
     let fetchUrl = url;
     if (url.startsWith('https://docs.google.com/spreadsheets/d/')) {
-      const idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      const pubMatch = url.match(/\/spreadsheets\/d\/e\/([a-zA-Z0-9-_]+)/);
       const gidMatch = url.match(/[?&#]gid=(\d+)/);
-      if (idMatch) {
-        fetchUrl = `https://docs.google.com/spreadsheets/d/${idMatch[1]}/export?format=csv${
-          gidMatch ? `&gid=${gidMatch[1]}` : ''
+      if (pubMatch) {
+        fetchUrl = `https://docs.google.com/spreadsheets/d/e/${pubMatch[1]}/pub?output=csv${
+          gidMatch ? `&gid=${gidMatch[1]}&single=true` : ''
         }`;
+      } else {
+        const idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+        if (idMatch) {
+          fetchUrl = `https://docs.google.com/spreadsheets/d/${idMatch[1]}/export?format=csv${
+            gidMatch ? `&gid=${gidMatch[1]}` : ''
+          }`;
+        }
       }
     }
 
