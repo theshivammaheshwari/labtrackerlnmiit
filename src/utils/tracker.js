@@ -854,7 +854,19 @@ export function parseGoogleSheetPayload(
     }
   }
 
-  // 2. Parse as CSV
+  // 2. Reject HTML error/login pages with a clear, actionable message
+  if (trimmed.startsWith('<') || /<!doctype\s+html|<html/i.test(trimmed.slice(0, 300))) {
+    if (/accounts\.google\.com|ServiceLogin|Sign in/i.test(trimmed)) {
+      throw new Error(
+        'Google returned a Sign-In page. Set Web App "Who has access" to "Anyone" (or use a Google Sheet shared as "Anyone with link -> Viewer").'
+      );
+    }
+    throw new Error(
+      'Your Apps Script URL returned an HTML page instead of JSON/CSV. Either add a doGet() function returning JSON/CSV in Apps Script, or paste your direct Google Sheet URL (docs.google.com/spreadsheets/d/...).'
+    );
+  }
+
+  // 3. Parse as CSV
   const wb = XLSX.read(trimmed, { type: 'string' });
   const sheet = wb.Sheets[wb.SheetNames[0]];
   if (!sheet) throw new Error('Could not parse Sheet CSV');
